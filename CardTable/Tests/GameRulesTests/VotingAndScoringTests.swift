@@ -30,8 +30,8 @@ import Testing
         #expect(result.spottedBy == [h[0]])
     }
 
-    /// Escaping needs fewer than half of the other players: 4 players allow 1 catch, 8 allow 3.
-    @Test(arguments: [(4, 1), (5, 1), (6, 2), (7, 2), (8, 3)])
+    /// Escaping needs fewer than half of the other players: 3 players allow none, 4 allow 1 catch, 8 allow 3.
+    @Test(arguments: [(2, 0), (3, 0), (4, 1), (5, 1), (6, 2), (7, 2), (8, 3)])
     func escapeThreshold(players: Int, mostCatches: Int) throws {
         for catches in 0..<players {
             var game = try Harness(players: players)

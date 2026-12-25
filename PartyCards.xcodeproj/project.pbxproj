@@ -52,7 +52,7 @@
 		A1000000000000000000000F = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000012, A10000000000000000000013, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		A10000000000000000000014 = {isa = XCLocalSwiftPackageReference; relativePath = CardTable; };
 		A10000000000000000000015 = {isa = XCSwiftPackageProductDependency; productName = GameRules; };
-		A10000000000000000000016 = {isa = XCSwiftPackageProductDependency; productName = LocalPlay; };
+		A10000000000000000000016 = {isa = XCSwiftPackageProductDependency; productName = StandIns; };
 		A10000000000000000000019 = {isa = XCSwiftPackageProductDependency; productName = SharedPlay; };
 		A1000000000000000000001B = {isa = XCSwiftPackageProductDependency; productName = NearbyPlay; };
 	};

@@ -1,7 +1,8 @@
 import Foundation
 import GameRules
 
-/// A stand-in for a person. It sees only its own `PlayerView`, like any other player.
+/// A stand-in for a person, for tests and the gallery of screens. Real games never have one.
+/// It sees only its own `PlayerView`, like any other player.
 /// It can't tell what is funny or suspicious, so its votes are random.
 public struct SimulatedPlayer {
     public let id: PlayerID

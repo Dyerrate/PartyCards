@@ -94,9 +94,8 @@ final class Room {
         for _ in 0..<Int(limit * 10) where self.phase(id) != phase { run(0.1) }
     }
 
-    func startGame(from id: String, filling: Bool = false) {
+    func startGame(from id: String) {
         run(4)
-        if filling { self[id].fillSeats(upTo: 5); run(0.5) }
         self[id].start()
         run(0.5)
     }
@@ -138,20 +137,29 @@ final class Room {
         #expect(room.dealers == ["b"])
         #expect(room.state("a").snapshot?.people.map(\.id) == ["player-b", "player-c", "player-a"])
         #expect(Set(room.state("a").snapshot!.people.map(\.face)).count == 3)
-        #expect(room.state("a").snapshot?.canStart == false)
+        #expect(room.state("a").snapshot?.canStart == true)
     }
 
-    @Test func twoPhonesPlayAFullGameWithFilledSeats() {
+    @Test func twoPhonesPlayAFullGame() {
         let room = Room("a", "b")
-        room.startGame(from: "b", filling: true)
-        #expect(room.state("b").snapshot?.people.count == 5)
-        #expect(room.state("b").snapshot?.people.count { $0.isSimulated } == 3)
+        room.startGame(from: "b")
+        #expect(room.state("b").snapshot?.people.count == 2)
         for id in ["a", "b"] { room[id].act(.ready) }
         room.run(until: .build, on: "b")
-        let card = room.state("b").snapshot!.hand!.hand[0]
+        let hand = room.state("b").snapshot!.hand!, card = hand.requiredCard ?? hand.hand[0]
         room["b"].act(.place(cardID: card.id))
         room.run(0.2)
         #expect(room.state("b").snapshot?.hand?.onTable == [card])
+        room["b"].act(.lockIn)
+        room.run(until: .vote, on: "b")
+        for id in ["a", "b"] {
+            let view = room.state(id).snapshot!.hand!, other = view.table.answers.first { $0.id != view.myAnswer }!.id
+            room[id].act(.voteFunniest(other))
+            room[id].act(.voteSaboteur(other))
+        }
+        room.run(0.5)
+        #expect(room.phase("a") == .unmask)
+        #expect(room.state("a").snapshot?.table?.seats.map(\.score).sorted() == [100, 200])
         room.run(until: .finished, on: "b", limit: 900)
         #expect(room.phase("a") == .finished)
         #expect(room.state("b").snapshot?.table?.winners.isEmpty == false)
@@ -159,6 +167,25 @@ final class Room {
         room.run(1)
         #expect(room.state("a").snapshot?.table == nil)
         #expect(room.state("a").snapshot?.canStart == true)
+    }
+
+    @Test func nobodyStartsAlone() {
+        let room = Room("a")
+        room.run(4)
+        room["a"].start()
+        room.run(1)
+        #expect(room.state("a").snapshot?.people.count == 1)
+        #expect(room.state("a").snapshot?.canStart == false)
+        #expect(room.phase("a") == nil)
+
+        // One friend is enough.
+        room.join("b")
+        room.run(2)
+        #expect(room.state("a").snapshot?.canStart == true)
+        room.leave("b")
+        room.run(20)
+        #expect(room.state("a").snapshot?.people.count == 1)
+        #expect(room.state("a").snapshot?.canStart == false)
     }
 
     @Test func nobodyIsSentAnotherPlayersCards() {
@@ -192,22 +219,6 @@ final class Room {
         #expect(room.state("a").snapshot?.table?.seats.count == 5)
     }
 
-    @Test func friendTakesABotsSeatNextRound() {
-        let room = Room("a", "b")
-        room.startGame(from: "a", filling: true)
-        #expect(room.state("b").snapshot?.people.filter(\.isSimulated).map(\.name) == ["Bot Mole", "Bot Possum", "Bot Badger"])
-        room.join("c")
-        room.run(until: .unmask, on: "c")
-        #expect(room.state("c").snapshot?.hand == nil)
-        room.run(until: .role, on: "c")
-        #expect(room.state("c").snapshot?.hand != nil)
-        #expect(room.state("a").snapshot?.table?.seats.count == 5)
-        #expect(room.state("a").snapshot?.people.count { $0.isSimulated } == 2)
-        #expect(room.state("a").snapshot?.people.count == 5)
-        room.run(until: .finished, on: "c", limit: 900)
-        #expect(room.phase("c") == .finished)
-    }
-
     @Test func ninthPersonOnlyWatches() {
         let room = Room("a", "b", "c", "d", "e", "f", "g", "h", "i")
         room.startGame(from: "a")
@@ -237,20 +248,49 @@ final class Room {
         #expect(presence() == .gone)
     }
 
-    @Test func gamePausesBelowFourPlayersAndResumes() {
-        let room = Room("a", "b", "c", "d")
+    /// Whoever drops out, saboteur or not, and whether or not their phone was dealing.
+    @Test(arguments: ["a", "b"]) func gameForTwoPausesWhenOneDropsOutAndResumes(leaver: String) {
+        for saboteurLeaves in [true, false] {
+            let room = Room("a", "b"), other = leaver == "a" ? "b" : "a"
+            room.startGame(from: "a")
+            // Play on until the right one of them is the saboteur.
+            for _ in 0..<6 {
+                room.run(until: .role, on: other)
+                if room.state(leaver).snapshot!.hand!.isSaboteur == saboteurLeaves { break }
+                room.run(until: .unmask, on: other)
+            }
+            guard room.state(leaver).snapshot!.hand!.isSaboteur == saboteurLeaves else { continue }
+            room.run(until: .build, on: other)
+            let before = room.state(other).snapshot!.table!
+            room.leave(leaver)
+            var sawMisdeal = false
+            room.run(20) { if room.state(other).snapshot?.notice == .misdeal { sawMisdeal = true } }
+            #expect(room.state(other).snapshot?.notice == .needPlayers)
+            #expect(room.state(other).snapshot?.isRunning == false)
+            #expect(!sawMisdeal)
+            let left = room.state(other).countdown!.remaining
+            room.run(20)
+            #expect(room.state(other).countdown!.remaining == left)
+
+            room.join("z", as: "player-\(leaver)")
+            room.run(5)
+            let after = room.state("z").snapshot!
+            #expect(after.isRunning)
+            #expect(after.notice == nil)
+            #expect(after.hand != nil)
+            #expect(after.table?.round == before.round)
+            #expect(after.table?.seats.map(\.score) == before.seats.map(\.score))
+        }
+    }
+
+    @Test func threeCarryOnAsTwo() {
+        let room = Room("a", "b", "c")
         room.startGame(from: "a")
-        room.leave("d")
-        room.run(10)
+        room.leave("c")
+        room.run(30)
         #expect(room.state("b").snapshot?.isRunning == true)
-        room.run(12)
-        #expect(room.state("b").snapshot?.notice == .needPlayers)
-        let left = room.state("b").countdown!.remaining
-        room.run(20)
-        #expect(room.state("b").countdown!.remaining == left)
-        room.join("d2", as: "player-d")
-        room.run(3.5)
-        #expect(room.state("b").snapshot?.isRunning == true)
+        room.run(until: .finished, on: "b", limit: 900)
+        #expect(room.phase("a") == .finished)
     }
 
     @Test func roundIsDealtAgainOnlyWhenTheSaboteurIsGone() {
@@ -340,15 +380,17 @@ final class Room {
         #expect(room.state("d").snapshot?.isRunning == true)
     }
 
-    @Test func lastPhoneCarriesOnWithSimulatedPlayers() {
+    @Test func lastPhoneCanGoBackToTheLobby() {
         let room = Room("a", "b")
-        room.startGame(from: "a", filling: true)
+        room.startGame(from: "a")
         room.leave("a")
         room.run(22)
         #expect(room.dealers == ["b"])
-        #expect(room.state("b").snapshot?.isRunning == true)
-        room.run(until: .finished, on: "b", limit: 900)
-        #expect(room.phase("b") == .finished)
+        #expect(room.state("b").snapshot?.notice == .needPlayers)
+        room["b"].backToLobby()
+        room.run(1)
+        #expect(room.state("b").snapshot?.table == nil)
+        #expect(room.state("b").snapshot?.people.count == 1)
     }
 
     @Test func restartedPhoneWaitsForTheGameInsteadOfDealingItsOwn() {
