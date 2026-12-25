@@ -116,7 +116,7 @@ struct LeaveScreen: View {
         NoticeCard(
             title: "Leaving so soon?",
             text: model.isShared
-                ? "The game goes on without you. Come back and you’re dealt in next round."
+                ? "The game goes on without you. Come back and you’re in next round."
                 : "The bots will cope. This game won’t be saved.",
             foot: "At least put the sandwiches back.")
             .at(20, 470, width: 350)

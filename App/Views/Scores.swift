@@ -255,26 +255,45 @@ struct FinalScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// Everyone but the winners, down the first column and then the second.
     private func rest(columns count: Int) -> some View {
         let others = table.standings.filter { !table.winners.contains($0.id) }
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 22), count: count)
-        return LazyVGrid(columns: columns, spacing: 0) {
-            ForEach(others) { seat in
-                HStack(spacing: 8) {
-                    Text("\(1 + table.seats.count { $0.score > seat.score })")
-                        .foregroundStyle(Palette.brassHi)
-                        .frame(width: 18)
-                    Head(id: seat.id, size: 30)
-                    Text(seat.player.name).minimumScaleFactor(0.6)
-                    Spacer(minLength: 0)
-                    Text(seat.score.formatted(.number.locale(Locale(identifier: "en_US"))))
+        let isTight = count > 1, gap: CGFloat = 16, space: CGFloat = isTight ? 5 : 8, largest: CGFloat = isTight ? 17 : 20
+        let rank: CGFloat = isTight ? 14 : 18, head: CGFloat = isTight ? 28 : 30
+        let score = others.map { TextFit.width(points($0), largest) }.max() ?? 0
+        let room = (326 - gap * CGFloat(count - 1)) / CGFloat(count) - rank - head - score - 3 * space - 2
+        // One size for every name, small enough for the longest.
+        let longest = others.map { TextFit.width($0.player.name, 1) }.max() ?? 1
+        let size = max(11, min(largest, room / max(longest, 0.1)))
+        let rows = (others.count + count - 1) / count
+        return HStack(alignment: .top, spacing: gap) {
+            ForEach(0..<count, id: \.self) { column in
+                VStack(spacing: 0) {
+                    ForEach(others.dropFirst(column * rows).prefix(rows)) { seat in
+                        HStack(spacing: space) {
+                            Text("\(1 + table.seats.count { $0.score > seat.score })")
+                                .foregroundStyle(Palette.brassHi)
+                                .frame(width: rank)
+                            Head(id: seat.id, size: head)
+                            Text(seat.player.name)
+                                .font(Fonts.display(size))
+                                .minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Text(points(seat)).fixedSize()
+                        }
+                        .font(Fonts.display(largest))
+                        .lineLimit(1)
+                        .frame(height: 31)
+                        .accessibilityElement(children: .combine)
+                    }
                 }
-                .font(Fonts.display(count > 1 ? 17 : 20))
-                .lineLimit(1)
-                .frame(height: 31)
-                .accessibilityElement(children: .combine)
+                .frame(maxWidth: .infinity)
             }
         }
+    }
+
+    private func points(_ seat: PublicTable.Seat) -> String {
+        seat.score.formatted(.number.locale(Locale(identifier: "en_US")))
     }
 }
 

@@ -121,10 +121,39 @@ enum TextFit {
         return result
     }
 
-    /// One line, or two even ones if it is too long.
-    static func slip(_ text: String, size: CGFloat, width room: CGFloat) -> [String] {
-        if width(text, size) <= room { return [text] }
-        return evenest(split(text), 2) { width($1, size) <= room }?.lines ?? [text]
+    /// One line, down to 15 points if needed, or else two even ones at the largest size. `padding`
+    /// is the space around the words, as a share of their size.
+    static func slip(_ text: String, largest: CGFloat, width room: CGFloat, padding: CGFloat = 0) -> Block {
+        for size in stride(from: largest, through: 15, by: -0.5) where width(text, size) <= room - padding * size {
+            return Block(size: size, lines: [text])
+        }
+        let lines = evenest(split(text), 2) { width($1, largest) <= room - padding * largest }?.lines
+        return Block(size: largest, lines: lines ?? [text])
+    }
+}
+
+/// Narrows a wrapped text as far as it goes without taking another line, so that no stray word is
+/// left on the last one.
+struct EvenLines: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let text = subviews.first else { return .zero }
+        return narrowest(text, proposal.width)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+
+    private func narrowest(_ text: LayoutSubview, _ room: CGFloat?) -> CGSize {
+        guard let room, room.isFinite, room > 0 else { return text.sizeThatFits(.unspecified) }
+        func size(_ width: CGFloat) -> CGSize { text.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+        let height = size(room).height
+        var tooNarrow = room * 0.4, enough = room
+        while enough - tooNarrow > 2 {
+            let middle = (tooNarrow + enough) / 2
+            if size(middle).height > height + 0.5 { tooNarrow = middle } else { enough = middle }
+        }
+        return CGSize(width: enough, height: height)
     }
 }
 

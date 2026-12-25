@@ -212,6 +212,10 @@ private enum Gallery {
         screen("build-0-cards") { game(building()) },
         screen("build-1-card") { game(building().doing(placing(1))) },
         screen("build-2-cards") { game(building().doing(placing(2))) },
+        screen("landscape-build-0-cards") { Sideways { game(building()) } },
+        screen("landscape-build-2-cards") { Sideways { game(building().doing(placing(2))) } },
+        screen("landscape-build-8-players") { Sideways { game(building(players: 8).doing(placing(3))) } },
+        screen("landscape-build-played") { Sideways { game(building().doing(placing(1)).doing { _ in [.lockIn] }) } },
         screen("build-3-cards") { game(building().doing(placing(3))) },
         screen("build-4-players") { game(building(players: 4).doing(placing(2))) },
         screen("build-5-players") { game(building(players: 5).doing(placing(2))) },
@@ -251,6 +255,9 @@ private enum Gallery {
         screen("covered-role") { game(Rehearsal(saboteur: "sam")).environment(\.pretendsCapture, true) },
         screen("player-dropped-out") {
             game(building().doing(placing(2)), people: Rehearsal.people(6, away: ["marcus": .backSoon]))
+        },
+        screen("landscape-player-dropped-out") {
+            Sideways { game(building().doing(placing(2)), people: Rehearsal.people(6, away: ["marcus": .backSoon])) }
         },
         screen("host-reconnecting") { game(building()) { $0.isWaitingForDealer = true } },
         screen("misdeal") { game(Rehearsal()) { $0.notice = .misdeal } },
@@ -336,6 +343,20 @@ struct GalleryScreen: View {
         .onAppear {
             if name == "list" { Journal.write(Gallery.names.joined(separator: "\n") + "\nEND") }
             if view == nil { view = Gallery.screens.first { $0.name == name }?.view() }
+        }
+    }
+}
+
+/// Turns the phone on its side, for the screens that can lie down.
+private struct Sideways<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        content.task {
+            try? await Task.sleep(for: .milliseconds(400))
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+            }
         }
     }
 }

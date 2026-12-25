@@ -148,7 +148,10 @@ struct CensorBar: View {
             var bar = Path()
             bar.move(to: p(1.5 * k, 1.5))
             bar.addQuadCurve(to: p(w - 3 * k, 1), control: p(w * 0.4, -0.6))
-            bar.addLines([p(w - 3 * k, 1), p(w - 0.5 * k, 5), p(w - 4.5 * k, 7.5), p(w, 10), p(w, 16), p(w - 3 * k, 18.5), p(w - 1.2 * k, 22.6)])
+            // Not `addLines`, which starts a new shape and leaves the bar in two pieces.
+            for corner in [p(w - 0.5 * k, 5), p(w - 4.5 * k, 7.5), p(w, 10), p(w, 16), p(w - 3 * k, 18.5), p(w - 1.2 * k, 22.6)] {
+                bar.addLine(to: corner)
+            }
             bar.addQuadCurve(to: p(2 * k, 23), control: p(w * 0.55, 24.8))
             bar.addLine(to: p(0.4 * k, 12))
             bar.closeSubpath()
@@ -454,11 +457,13 @@ struct Packet: View {
 /// One part of an answer in a list: a black tab with the type's icon, then the words.
 struct Slip: View {
     let card: Card
-    var size: CGFloat = 17
-    var room: CGFloat = 246
+    /// The largest size. Words shrink a little before they take a second line.
+    var largest: CGFloat = 17
+    var room: CGFloat = 262
 
     var body: some View {
-        let lines = TextFit.slip(card.text, size: size, width: room - size * 2.85 - 8), cut = size * 0.62
+        let words = TextFit.slip(card.text, largest: largest, width: room, padding: 2.85)
+        let lines = words.lines, size = words.size, cut = size * 0.62
         HStack(alignment: .top, spacing: 0) {
             TypeIcon(type: card.type, size: size * 0.95, color: card.type.fill)
                 .padding(.top, size * 0.33)
@@ -585,7 +590,7 @@ struct NoticeCard: View {
                 VStack(spacing: 9) {
                     let words = TextFit.prompt(title, width: 280, height: titleSize * 2.2, largest: titleSize, smallest: 22, lineHeight: 1.02)
                     Lines(lines: words.lines, size: words.size, lineHeight: 1.02).accessibilityAddTraits(.isHeader)
-                    Text(text).bodyText(textSize).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
+                    EvenLines { Text(text).bodyText(textSize).lineSpacing(1) }
                 }
                 .padding(.horizontal, 22)
                 .padding(.top, 18)

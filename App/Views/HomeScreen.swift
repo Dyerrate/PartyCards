@@ -188,7 +188,7 @@ struct SettingsScreen: View {
                 Text("Follows phone").bodyText(15, bold: true)
             }
             link("How to play") { showsGuide = true }
-            link("Credits and licences", isLast: true) { showsCredits = true }
+            link("Credits and licenses", isLast: true) { showsCredits = true }
         }
         .labelsHidden()
         .toggleStyle(BrassToggle())

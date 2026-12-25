@@ -63,6 +63,7 @@ struct GameScreen: View {
             AppDelegate.allowLandscape(allow)
         }
         .onDisappear { AppDelegate.allowLandscape(false) }
+        .onChange(of: isLeaving) { _, isLeaving in model.pauseSoloGame(isLeaving) }
     }
 
     @ViewBuilder private func phaseContent(_ height: CGFloat) -> some View {
@@ -276,9 +277,9 @@ struct PromptScreen: View {
 
     static let tilts: [Double] = [-0.8, 0.5, 1]
 
-    init(cards: Int, inHand: Int, top: CGFloat, showsHint: Bool, stageHeight: CGFloat) {
+    init(cards: Int, inHand: Int, top: CGFloat, stageHeight: CGFloat) {
         let size = LidCard.size, handTop = HandView.top(inHand, stageHeight: stageHeight), gap: CGFloat = 9
-        let foot: CGFloat = 8 + (showsHint || cards == 0 ? 24 : 0)
+        let foot: CGFloat = 32
         let room = handTop - top - foot - (cards == 0 ? 0 : 64)
         let scale = min(room / size.height, cards == 2 ? 1.27 : 1), w = size.width * scale, h = size.height * scale
         var y = top, drop: CGFloat = 0
@@ -305,7 +306,7 @@ struct BuildScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var hasRequiredCard: Bool { view.requiredCard.map { view.onTable.contains($0) } ?? true }
-    private var missing: Person? { model.people.first { $0.presence == .backSoon && $0.id != view.me } }
+    private var missing: Person? { model.whoIsMissing(besides: view.me) }
 
     var body: some View {
         TableScene(table: view.table, me: view.me, showsPackets: true)
@@ -323,9 +324,8 @@ struct BuildScreen: View {
     }
 
     @ViewBuilder private var building: some View {
-        let isShort = missing != nil
         let plan = BuildPlan(
-            cards: view.onTable.count, inHand: view.hand.count, top: isShort ? 370 : 310, showsHint: !isShort,
+            cards: view.onTable.count, inHand: view.hand.count, top: missing == nil ? 310 : 370,
             stageHeight: stageHeight)
         if let missing { MissingNote(person: missing).at(20, 311) }
         ZStack(alignment: .topLeading) {
@@ -357,9 +357,8 @@ struct BuildScreen: View {
                 }
                 .buttonStyle(PlateButton(height: 52))
                 .at(45, plan.buttonTop, width: 300)
-                if !isShort || !hasRequiredCard {
-                    caption(hasRequiredCard ? "Tap a card to take it back" : "Your planted card has to go in", plan.hintTop)
-                }
+                // Always there. A line that only came up for a saboteur would give them away.
+                caption(hasRequiredCard ? "Tap a card to take it back" : "Your planted card has to go in", plan.hintTop)
             }
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.32, dampingFraction: 0.7),
@@ -435,6 +434,16 @@ struct LandscapeBuildScreen: View {
         Picture("coffin-lying-day", 33, 82, 780, 282)
         Mourners(table: view.table, me: view.me, showsPackets: true, isLandscape: true)
         PromptPaper(prompt: view.prompt, width: 164, height: 92, largest: 16).at(59, 162)
+        if let missing = model.whoIsMissing(besides: view.me) {
+            Text("\(missing.name) dropped out. Their seat’s saved.")
+                .font(Fonts.interface(14, weight: 800))
+                .lineLimit(1)
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(Palette.paper, in: RoundedRectangle(cornerRadius: 5))
+                .at(300, 10, width: 485, alignment: .topTrailing)
+        }
         if view.isLockedIn {
             Packet(width: 118).rotationEffect(.degrees(-4)).at(236, 166)
             VStack(alignment: .leading, spacing: 6) {

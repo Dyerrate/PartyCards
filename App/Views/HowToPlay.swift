@@ -21,9 +21,9 @@ private enum Guide {
 
     static let prompt = Prompt(id: "guide", text: "What the widow whispered at the casket")
     static let finishing = Card(id: "guide-1", type: .action, text: "finishing before")
-    static let husband = Card(id: "guide-2", type: .person, text: "the backup husband")
+    static let husband = Card(id: "guide-2", type: .person, text: "the backup husband", art: 0)
     static let buttering = Card(id: "guide-3", type: .action, text: "slowly buttering")
-    static let shovel = Card(id: "guide-4", type: .thing, text: "the good shovel")
+    static let shovel = Card(id: "guide-4", type: .thing, text: "the good shovel", art: 1)
 }
 
 struct HowToPlayScreen: View {
@@ -180,7 +180,7 @@ private struct GuidePicture: View {
             HStack(spacing: 16) {
                 Text("\(number)").font(Fonts.display(36))
                 VStack(alignment: .leading, spacing: 5) {
-                    ForEach(cards) { Slip(card: $0, size: 18) }
+                    ForEach(cards) { Slip(card: $0, largest: 18) }
                 }
                 Spacer(minLength: 0)
             }

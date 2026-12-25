@@ -258,9 +258,10 @@ struct VoteScreen: View {
 
     /// A card of the player's own answer, which is out of play.
     private func plain(_ card: Card) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        let words = TextFit.slip(card.text, largest: 17, width: 206)
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
             TypeIcon(type: card.type, size: 16, color: card.type.fill).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
-            Lines(lines: TextFit.slip(card.text, size: 17, width: 200), size: 17, lineHeight: 1.12, alignment: .leading)
+            Lines(lines: words.lines, size: words.size, lineHeight: 1.12, alignment: .leading)
         }
         .foregroundStyle(Palette.cream)
         .padding(.leading, 6)

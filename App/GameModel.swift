@@ -79,6 +79,7 @@ final class GameModel {
     @ObservationIgnored private var requests: [JoinRequest] = []
     @ObservationIgnored private var isAsleep = false
     @ObservationIgnored private var isActive = true
+    @ObservationIgnored private var isAskingToLeave = false
     #if DEBUG
     @ObservationIgnored private var stand: StandIn?
     @ObservationIgnored private var journal = Journal()
@@ -160,6 +161,21 @@ final class GameModel {
         }
     }
 
+    /// Stops a one-phone game's timers while the player decides whether to leave. Nobody can stop
+    /// a shared game for the others.
+    func pauseSoloGame(_ isPaused: Bool) {
+        isAskingToLeave = isPaused
+        moveClock()
+    }
+
+    private func moveClock() {
+        if isActive && !isAskingToLeave { clock.resume() } else { clock.pause() }
+    }
+
+    func whoIsMissing(besides me: PlayerID) -> Person? {
+        people.first { $0.presence == .backSoon && $0.id != me }
+    }
+
     /// Leaves the game, and the shared session if there is one.
     func quit() {
         link?.leave()
@@ -170,6 +186,7 @@ final class GameModel {
     }
 
     private func closeTable() {
+        isAskingToLeave = false
         game = nil
         shared = nil
         connection = nil
@@ -205,8 +222,8 @@ final class GameModel {
     }
 
     func scenePhaseChanged(isActive: Bool, isInBackground: Bool) {
-        if isActive { clock.resume() } else { clock.pause() }
         self.isActive = isActive
+        moveClock()
         // A call banner or Control Center doesn't stop a shared game. Leaving the app does.
         let isBack = isAsleep && !isInBackground
         isAsleep = isInBackground
