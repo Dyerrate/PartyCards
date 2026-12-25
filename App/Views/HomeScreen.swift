@@ -126,14 +126,15 @@ struct CensoredWord: View {
                 .font(Fonts.display(46))
                 .fixedSize()
                 .frame(width: 196, height: 40)
-                .padding(.bottom, 12)
+                .padding(.top, 2)
+                .padding(.bottom, 10)
                 .foregroundStyle(Palette.ink)
                 .overlay(alignment: .bottom) {
                     Capsule().fill(Palette.lip).frame(width: 148, height: 4).padding(.bottom, 4)
                 }
                 .overlay {
                     CensorBar()
-                        .frame(width: 184, height: 44)
+                        .frame(width: 184, height: 48)
                         .offset(x: isRevealed && !reduceMotion ? 210 : 0)
                         .opacity(isRevealed && reduceMotion ? 0 : 1)
                 }

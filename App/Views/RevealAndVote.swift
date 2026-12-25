@@ -233,9 +233,9 @@ struct VoteScreen: View {
                     shape.fill(isNight ? Color(hex: 0x8D86A8) : Palette.paperEdge).offset(y: 3)
                 }
             }
-            .overlay(alignment: isMine ? .topTrailing : .trailing) {
+            .overlay(alignment: isMine && answer.cards.count > 1 ? .topTrailing : .trailing) {
                 if isMine {
-                    Text("Yours").font(Fonts.display(18)).foregroundStyle(Palette.cream).padding(.top, 9).padding(.trailing, 14)
+                    Text("Yours").font(Fonts.display(18)).foregroundStyle(Palette.cream).padding(.top, answer.cards.count > 1 ? 9 : 0).padding(.trailing, 14)
                 } else if isSelected {
                     // The glove points in from beyond the edge of the screen.
                     if isNight {
