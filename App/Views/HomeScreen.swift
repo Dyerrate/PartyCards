@@ -82,7 +82,7 @@ struct HomeScreen: View {
             WordButton("Play alone with bots", isUnderlined: true) { isPickingBots = true }
                 .disabled(model.opponentRange == nil)
                 .padding(.top, 4)
-            Text(model.startError ?? "For adults. 4 to 8 players, about 10 minutes.").bodyText(14)
+            Text(model.startError ?? "For adults. 4 to \((model.opponentRange?.upperBound ?? 7) + 1) players, about 10 minutes.").bodyText(14)
         }
     }
 

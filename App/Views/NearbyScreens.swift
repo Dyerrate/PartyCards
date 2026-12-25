@@ -157,7 +157,7 @@ struct NearbyFindScreen: View {
                     Portrait(face: sign.host.picture, width: 62).opacity(isFull ? 0.6 : 1)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("\(sign.host.name)’s table").display(21, minimum: 13).lineLimit(1)
-                        Text(isFull ? "No chairs left" : "\(sign.phones) in, room for \(NearbyLink.mostPhones - sign.phones)")
+                        Text(isFull ? "No chairs left" : "\(sign.phones) in so far")
                             .bodyText(15)
                             .foregroundStyle(Palette.mutedInk)
                     }
@@ -296,6 +296,8 @@ struct VisitorCard: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
         .at(14, stageHeight - 260, width: 362)
         .transition(.move(edge: .bottom).combined(with: .opacity))
         .id(visitor.id)

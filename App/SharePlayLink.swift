@@ -10,7 +10,7 @@ struct PlayTogether: GroupActivity {
     var metadata: GroupActivityMetadata {
         var metadata = GroupActivityMetadata()
         metadata.title = AppIdentity.name
-        metadata.subtitle = "A card game for 4 to 8 adults"
+        metadata.subtitle = "A card game for 4 or more adults"
         metadata.type = .generic
         return metadata
     }

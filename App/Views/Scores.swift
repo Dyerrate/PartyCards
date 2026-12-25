@@ -186,7 +186,12 @@ struct FinalScreen: View {
         hero
         VStack(spacing: 14) {
             if let best = table.bestAnswer { keepsake(best).rotationEffect(.degrees(-1.2)) }
-            ScrollView { rest }.scrollBounceBehavior(.basedOnSize).frame(width: 326)
+            // One column would run into the buttons with many players, or under a long funniest answer.
+            ViewThatFits(in: .vertical) {
+                if table.seats.count - table.winners.count <= 5 { rest(columns: 1) }
+                ScrollView { rest(columns: 2) }.scrollBounceBehavior(.basedOnSize)
+            }
+            .frame(width: 326)
         }
         .at(24, 411 + down, width: 342, height: stageHeight - 100 - 411 - down, alignment: .top)
         HStack(spacing: 10) {
@@ -250,10 +255,9 @@ struct FinalScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var rest: some View {
+    private func rest(columns count: Int) -> some View {
         let others = table.standings.filter { !table.winners.contains($0.id) }
-        // Six or more would run into the buttons in one column.
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 22), count: others.count > 5 ? 2 : 1)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 22), count: count)
         return LazyVGrid(columns: columns, spacing: 0) {
             ForEach(others) { seat in
                 HStack(spacing: 8) {
@@ -265,7 +269,7 @@ struct FinalScreen: View {
                     Spacer(minLength: 0)
                     Text(seat.score.formatted(.number.locale(Locale(identifier: "en_US"))))
                 }
-                .font(Fonts.display(others.count > 5 ? 17 : 20))
+                .font(Fonts.display(count > 1 ? 17 : 20))
                 .lineLimit(1)
                 .frame(height: 31)
                 .accessibilityElement(children: .combine)

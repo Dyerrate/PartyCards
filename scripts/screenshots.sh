@@ -16,14 +16,19 @@ shoot() {
   xcrun simctl status_bar "$phone" override --time 9:41 --batteryState charged --batteryLevel 100 2>/dev/null
   local names=("${screens[@]}")
   if (( ${#names} == 0 )); then
-    # The app prints the names and stays open, so stop reading at the last line.
-    names=("${(@f)$(xcrun simctl launch --console-pty --terminate-running-process "$phone" $app -screen list \
-      | tr -d '\r' | sed -n -e '/END/q' -e '/^[a-z0-9-]*$/p')}")
+    # The app prints the names and stays open, so close it once the last line is there.
+    local list=$(mktemp) tries=0
+    xcrun simctl launch --console-pty --terminate-running-process "$phone" $app -screen list > "$list" 2>/dev/null &
+    until grep -q END "$list" || (( ++tries > 150 )); do sleep 0.2; done
+    xcrun simctl terminate "$phone" $app
+    wait $!
+    names=("${(@f)$(tr -d '\r' < "$list" | sed -n -e '/END/q' -e '/^[a-z0-9-][a-z0-9-]*$/p')}")
+    rm -f "$list"
   fi
   for name in $names; do
     xcrun simctl launch --terminate-running-process "$phone" $app -screen "$name" >/dev/null
-    # Long enough for cards to turn over and the coffin to open.
-    sleep 2.6
+    # Long enough for cards to turn over and the coffin to open. Set WAIT higher on a busy Mac.
+    sleep ${WAIT:-2.6}
     xcrun simctl io "$phone" screenshot "$folder/$name.png" >/dev/null 2>&1 || echo "$phone: no picture of $name"
   done
 }

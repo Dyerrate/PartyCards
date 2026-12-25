@@ -9,7 +9,7 @@ import Network
 @MainActor
 public final class NearbyLink {
     /// The most phones at one table.
-    public static let mostPhones = 8
+    public nonisolated static let mostPhones = 8
 
     /// New for every table, so it can't be used to follow a phone around.
     public let phone = UUID().uuidString

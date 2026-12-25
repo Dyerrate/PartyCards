@@ -69,7 +69,10 @@ struct GameScreen: View {
         let me = hand?.me
         switch table.phase {
         case .reveal: RevealScreen(table: table, me: me, stageHeight: height)
-        case .unmask: UnmaskScreen(model: model, table: table, me: me, stageHeight: height).id(table.round)
+        case .unmask: UnmaskScreen(model: model, table: table, me: me, stageHeight: height)
+                .id(table.round)
+                // Its layers would fade one by one, with the coffin over the name plate.
+                .transition(.asymmetric(insertion: .opacity, removal: .identity))
         case .finished: FinalScreen(model: model, table: table, me: me, stageHeight: height)
         case .role, .prompt, .build, .vote:
             if let hand {
@@ -240,12 +243,12 @@ struct PromptScreen: View {
         TableScene(table: view.table, me: view.me, mood: isLast ? .shock : .idle, hasNamePlate: !isLast)
         if isLast {
             PromptPaper(prompt: view.prompt, width: 346, height: 116, largest: 26).at(22, 396)
-            Circle().fill(Palette.ink).at(195 - 104 + 102 - 64, 188 + 92 - 64, width: 128, height: 128)
+            // The wreath has a solid middle, so the number goes on top of it.
+            Picture("wreath-back", 91, 188, 208, 205)
             Text("x\(view.pointsMultiplier)")
                 .font(Fonts.display(68))
                 .foregroundStyle(Palette.brassHi)
                 .at(94, 188 + 51, width: 204, height: 70, alignment: .center)
-            Picture("wreath-back", 91, 188, 208, 205)
             Picture("wreath-front", 91, 188, 208, 205)
             Text("It all counts double")
                 .font(Fonts.display(15))
@@ -264,7 +267,7 @@ struct PromptScreen: View {
 
 /// Where the answer lies while it is being put together. The hand shrinks as cards leave it, and
 /// the answer takes the room.
-private struct BuildPlan {
+@MainActor private struct BuildPlan {
     var spots: [CGRect] = []
     /// Places still waiting for a card.
     var beds: [CGRect] = []
