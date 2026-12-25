@@ -5,7 +5,9 @@ import Foundation
 /// Call `advance()` regularly: it ends a phase when its time is up.
 public struct GameEngine {
     public let rules: RuleSet
-    public let players: [Player]
+    public private(set) var players: [Player]
+    /// People who have been gone too long to be the next saboteur. The dealer keeps this current.
+    public var absent: Set<PlayerID> = []
     public private(set) var phase: Phase = .role
     public private(set) var scores: [PlayerID: Int]
 
@@ -18,6 +20,7 @@ public struct GameEngine {
     private let allPrompts: [Prompt]
     private var promptPile: [Prompt] = []
     private var bestAnswer: BestAnswer?
+    private var newcomers: [Player] = []
 
     // Visible to tests, never to players.
     private(set) var hands: [PlayerID: [Card]] = [:]
@@ -56,7 +59,8 @@ public struct GameEngine {
         deck: Deck,
         rules: RuleSet = RuleSet(),
         clock: any GameClock,
-        random: any RandomNumberGenerator
+        random: any RandomNumberGenerator,
+        resuming saved: SavedGame? = nil
     ) throws {
         guard rules.players.contains(players.count) else {
             throw SetupError.playerCount(allowed: rules.players)
@@ -74,9 +78,45 @@ public struct GameEngine {
         }
 
         var random = RandomSource(random)
+        let (hands, piles) = Self.deal(deck.cards, to: players, rules: rules, random: &random)
+        let unused = deck.prompts.filter { saved?.usedPrompts.contains($0) != true }
+        var prompts = (unused.isEmpty ? deck.prompts : unused).shuffled(using: &random)
+
+        self.rules = rules
+        self.players = players
+        self.clock = clock
+        self.phaseStart = clock.now
+        self.scores = Dictionary(uniqueKeysWithValues: players.map { ($0.id, saved?.scores[$0.id] ?? 0) })
+        self.bestAnswer = saved?.bestAnswer
+        self.allPrompts = deck.prompts
+        self.drawPiles = piles
+        self.hands = hands
+        self.round = Self.makeRound(
+            saved?.nextRound ?? 1, prompt: prompts.removeLast(), players: players,
+            candidates: Self.candidates(
+                from: players, after: nil, absent: saved?.absent ?? [], rules: rules),
+            hands: hands, random: &random)
+        self.promptPile = prompts
+        self.random = random
+        if let saved { absent = saved.absent }
+        if let table = saved?.finishedTable, let result = table.result {
+            phase = .finished
+            round = Round(
+                number: table.round, prompt: table.prompt, saboteur: result.saboteur,
+                markedCards: round.markedCards)
+            round.submissions = table.answers.compactMap { answer in
+                result.authors[answer.id].map { .init(id: answer.id, author: $0, cards: answer.cards) }
+            }
+            round.result = result
+        }
+    }
+
+    private static func deal(
+        _ cards: [Card], to players: [Player], rules: RuleSet, random: inout RandomSource
+    ) -> (hands: [PlayerID: [Card]], piles: [CardType: [Card]]) {
         var piles: [CardType: [Card]] = [:]
         for type in CardType.allCases {
-            piles[type] = deck.cards.filter { $0.type == type }.shuffled(using: &random)
+            piles[type] = cards.filter { $0.type == type }.shuffled(using: &random)
         }
         var hands: [PlayerID: [Card]] = [:]
         for player in players {
@@ -86,27 +126,17 @@ public struct GameEngine {
                 piles[type]!.removeLast(count)
             }
         }
-        var prompts = deck.prompts.shuffled(using: &random)
-
-        self.rules = rules
-        self.players = players
-        self.clock = clock
-        self.phaseStart = clock.now
-        self.scores = Dictionary(uniqueKeysWithValues: players.map { ($0.id, 0) })
-        self.allPrompts = deck.prompts
-        self.drawPiles = piles
-        self.hands = hands
-        self.round = Self.makeRound(
-            1, prompt: prompts.removeLast(), players: players,
-            candidates: Self.candidates(from: players, after: nil, rules: rules),
-            hands: hands, random: &random)
-        self.promptPile = prompts
-        self.random = random
+        return (hands, piles)
     }
 
-    private static func candidates(from players: [Player], after last: PlayerID?, rules: RuleSet) -> [Player] {
+    private static func candidates(
+        from players: [Player], after last: PlayerID?, absent: Set<PlayerID>, rules: RuleSet
+    ) -> [Player] {
         if let forced = rules.forcedSaboteur { return players.filter { $0.id == forced } }
-        return rules.saboteurMayRepeat ? players : players.filter { $0.id != last }
+        let present = players.filter { !absent.contains($0.id) }
+        let pool = present.isEmpty ? players : present
+        let others = pool.filter { $0.id != last }
+        return rules.saboteurMayRepeat || others.isEmpty ? pool : others
     }
 
     private static func makeRound(
@@ -319,6 +349,10 @@ public struct GameEngine {
         for submission in round.submissions {
             for card in submission.cards { discards[card.type, default: []].append(card) }
         }
+        fillHands()
+    }
+
+    private mutating func fillHands() {
         for player in players {
             for type in CardType.allCases {
                 while hands[player.id]!.count(where: { $0.type == type }) < rules.hand[type, default: 0] {
@@ -338,11 +372,54 @@ public struct GameEngine {
     }
 
     private mutating func startNextRound() {
+        for player in newcomers {
+            players.append(player)
+            scores[player.id] = 0
+            hands[player.id] = []
+        }
+        newcomers = []
+        // Newcomers are the only ones short of cards here.
+        fillHands()
+        startRound(round.number + 1)
+    }
+
+    private mutating func startRound(_ number: Int) {
         if promptPile.isEmpty { promptPile = allPrompts.shuffled(using: &random) }
-        let candidates = Self.candidates(from: players, after: round.saboteur, rules: rules)
+        let candidates = Self.candidates(
+            from: players, after: round.saboteur, absent: absent, rules: rules)
         round = Self.makeRound(
-            round.number + 1, prompt: promptPile.removeLast(), players: players, candidates: candidates,
+            number, prompt: promptPile.removeLast(), players: players, candidates: candidates,
             hands: hands, random: &random)
+    }
+
+    // MARK: Joining and dealing again
+
+    /// Seats someone from the next round on. The dealer checks first that the deck covers them.
+    public mutating func seatNextRound(_ player: Player) {
+        guard scores[player.id] == nil, !newcomers.contains(where: { $0.id == player.id }) else { return }
+        newcomers.append(player)
+    }
+
+    /// The saboteur has been gone too long and hasn't played, so nobody can catch them.
+    public var needsRedeal: Bool {
+        switch phase {
+        case .role, .prompt, .build:
+            absent.contains(round.saboteur) && !round.lockedIn.contains(round.saboteur)
+        case .reveal, .vote, .unmask, .finished: false
+        }
+    }
+
+    /// Throws the round away and deals it again with new hands. It scores nothing and doesn't
+    /// count as one of the rounds.
+    public mutating func dealAgain() {
+        let cards = Array(drawPiles.values.joined()) + Array(discards.values.joined())
+            + Array(hands.values.joined()) + Array(round.onTable.values.joined())
+        // Sorted first, so a seed always gives the same deal.
+        (hands, drawPiles) = Self.deal(
+            cards.sorted { $0.id < $1.id }, to: players, rules: rules, random: &random)
+        discards = [:]
+        startRound(round.number)
+        enter(.role)
     }
 
     // MARK: What players see

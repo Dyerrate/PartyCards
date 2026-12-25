@@ -3,8 +3,8 @@ import GameRules
 
 /// A stand-in for a person. It sees only its own `PlayerView`, like any other player.
 /// It can't tell what is funny or suspicious, so its votes are random.
-struct SimulatedPlayer {
-    let id: PlayerID
+public struct SimulatedPlayer {
+    public let id: PlayerID
     private var plannedFor: Moment?
     private var plan: [(time: TimeInterval, action: PlayerAction)] = []
 
@@ -13,10 +13,10 @@ struct SimulatedPlayer {
         let phase: Phase
     }
 
-    init(id: PlayerID) { self.id = id }
+    public init(id: PlayerID) { self.id = id }
 
     /// The actions that are due now.
-    mutating func act(on view: PlayerView, now: TimeInterval, random: inout RandomSource) -> [PlayerAction] {
+    public mutating func act(on view: PlayerView, now: TimeInterval, random: inout RandomSource) -> [PlayerAction] {
         let moment = Moment(round: view.round, phase: view.phase)
         if plannedFor != moment {
             plannedFor = moment

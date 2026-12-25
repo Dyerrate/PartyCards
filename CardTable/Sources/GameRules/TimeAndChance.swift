@@ -10,6 +10,13 @@ public struct SystemClock: GameClock {
     public var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 }
 
+/// Keeps counting while the phone sleeps, so a phone can tell how long it was away.
+public struct AlwaysOnClock: GameClock {
+    private let start = ContinuousClock.now
+    public init() {}
+    public var now: TimeInterval { (ContinuousClock.now - start) / .seconds(1) }
+}
+
 /// A clock that only moves when told to.
 public final class ManualClock: GameClock {
     public private(set) var now: TimeInterval
@@ -38,7 +45,12 @@ public struct RandomSource: RandomNumberGenerator {
     public mutating func next() -> UInt64 { base.next() }
 }
 
-public struct Countdown: Equatable, Sendable {
+public struct Countdown: Codable, Equatable, Sendable {
     public let remaining: TimeInterval
     public let total: TimeInterval
+
+    public init(remaining: TimeInterval, total: TimeInterval) {
+        self.remaining = remaining
+        self.total = total
+    }
 }

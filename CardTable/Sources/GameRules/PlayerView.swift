@@ -74,6 +74,13 @@ public struct BestAnswer: Codable, Hashable, Sendable {
     public let cards: [Card]
     public let author: PlayerID
     public let votes: Int
+
+    public init(prompt: Prompt, cards: [Card], author: PlayerID, votes: Int) {
+        self.prompt = prompt
+        self.cards = cards
+        self.author = author
+        self.votes = votes
+    }
 }
 
 /// What everyone learns at the unmask.
@@ -116,6 +123,30 @@ public struct PublicTable: Codable, Hashable, Sendable {
     public let winners: [PlayerID]
     /// Set once the game is over, unless nobody got a single vote. The earliest wins a tie.
     public let bestAnswer: BestAnswer?
+}
+
+/// What a new dealer needs to carry on a game after the old dealer's phone is lost. All of it
+/// was public, so no secrets change hands.
+public struct SavedGame: Sendable {
+    public var scores: [PlayerID: Int]
+    public var nextRound: Int
+    public var usedPrompts: Set<Prompt>
+    public var bestAnswer: BestAnswer?
+    public var absent: Set<PlayerID>
+    /// The last table, if the game was already over.
+    public var finishedTable: PublicTable?
+
+    public init(
+        scores: [PlayerID: Int], nextRound: Int, usedPrompts: Set<Prompt> = [],
+        bestAnswer: BestAnswer? = nil, absent: Set<PlayerID> = [], finishedTable: PublicTable? = nil
+    ) {
+        self.scores = scores
+        self.nextRound = nextRound
+        self.usedPrompts = usedPrompts
+        self.bestAnswer = bestAnswer
+        self.absent = absent
+        self.finishedTable = finishedTable
+    }
 }
 
 /// What one player is allowed to know: the public table and their own secrets.

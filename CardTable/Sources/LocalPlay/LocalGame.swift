@@ -11,7 +11,7 @@ public struct LocalGame {
     /// Should stay empty. Tests check that simulated players only make legal moves.
     private(set) var rejectedMoves: [RuleViolation] = []
 
-    static let names = ["Marge", "Desmond", "Pru", "Lyle", "Odette", "Vern", "Bernice"]
+    public static let names = ["Marge", "Desmond", "Pru", "Lyle", "Odette", "Vern", "Bernice"]
 
     /// How many opponents this deck can deal to under these rules.
     public static func opponentRange(deck: Deck, rules: RuleSet = RuleSet()) -> ClosedRange<Int>? {
