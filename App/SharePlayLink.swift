@@ -2,6 +2,7 @@ import Combine
 import GroupActivities
 import SharedPlay
 import SwiftUI
+import UIKit
 
 struct PlayTogether: GroupActivity {
     static let activityIdentifier = (Bundle.main.bundleIdentifier ?? "partycards") + ".play"
