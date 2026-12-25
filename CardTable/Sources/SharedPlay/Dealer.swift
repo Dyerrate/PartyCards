@@ -10,9 +10,8 @@ public struct PatienceRules: Sendable {
     public var wait: TimeInterval = 15
     /// How long “Misdeal! Again!” stays up.
     public var misdeal: TimeInterval = 2.5
-    /// With “Fill empty seats” on, simulated players bring the table up to this many. Five
-    /// rather than four, so one phone can drop out without stopping the game.
-    public var filledSeats = 5
+    /// How many seats simulated players fill at a new table. The host can change it.
+    public var filledSeats = 0
 
     public init() {}
 }
@@ -43,7 +42,7 @@ final class Dealer {
     private var simulated: [SimulatedPlayer] = []
     private var misdealLeft: TimeInterval = 0
     private var isShort = false
-    private var fillsEmptySeats: Bool
+    private var filledSeats: Int
 
     private var capacity: Int { min(rules.players.upperBound, deck.seatsSupported(by: rules)) }
 
@@ -61,7 +60,7 @@ final class Dealer {
         profiles = [me.id: me]
         order = [me.id]
         givenFaces = [:]
-        fillsEmptySeats = false
+        filledSeats = patience.filledSeats
         if let inherited { takeOver(inherited) }
         greet(me)
     }
@@ -140,7 +139,7 @@ final class Dealer {
         let leavers = order.filter { !bots.contains($0) && droppedAt[$0] != nil }
         for id in leavers { forget(id) }
         let humans = order.count { !bots.contains($0) }
-        let wanted = fillsEmptySeats ? max(0, min(patience.filledSeats, capacity) - humans) : 0
+        let wanted = max(0, min(filledSeats, capacity) - humans)
         let current = order.filter { bots.contains($0) }
         for id in current.dropFirst(wanted) { forget(id) }
         addBots(wanted - current.count)
@@ -186,9 +185,9 @@ final class Dealer {
                 players: players, deck: deck, rules: rules, clock: gameClock,
                 random: SeededRandom(seed: random.next()))
             resetBots()
-        case .fillEmptySeats(let fill):
+        case .fillSeats(let count):
             guard engine == nil else { return }
-            fillsEmptySeats = fill
+            filledSeats = count
             arrangeLobby()
         case .backToLobby:
             guard let engine, engine.phase == .finished || isShort else { return }
@@ -252,7 +251,7 @@ final class Dealer {
     func snapshot(for id: PlayerID) -> Snapshot {
         let hand = try? engine?.view(for: id)
         return Snapshot(
-            term: term, people: people, fillsEmptySeats: fillsEmptySeats, canStart: canStart,
+            term: term, people: people, host: me, filledSeats: filledSeats, capacity: capacity, canStart: canStart,
             table: engine?.publicTable, hand: hand,
             notice: engine == nil ? nil : (misdealLeft > 0 ? .misdeal : (isShort ? .needPlayers : nil)),
             isRunning: isRunning, countdown: engine?.countdown)
@@ -271,7 +270,7 @@ final class Dealer {
     }
 
     private func takeOver(_ old: Inheritance) {
-        fillsEmptySeats = old.snapshot.fillsEmptySeats
+        filledSeats = old.snapshot.filledSeats
         order = old.snapshot.people.map(\.id)
         for person in old.snapshot.people {
             profiles[person.id] = profiles[person.id]
@@ -291,7 +290,7 @@ final class Dealer {
 
         var seats = table.seats.map(\.player)
         let gone = Set(seats.map(\.id).filter { presence(of: $0) == .gone })
-        if fillsEmptySeats {
+        if filledSeats > 0 {
             let short = rules.players.lowerBound - (seats.count - gone.count)
             seats += addBots(min(short, capacity - seats.count)).map(player)
         }

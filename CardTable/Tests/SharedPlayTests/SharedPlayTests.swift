@@ -96,7 +96,7 @@ final class Room {
 
     func startGame(from id: String, filling: Bool = false) {
         run(4)
-        if filling { self[id].setFillsEmptySeats(true); run(0.5) }
+        if filling { self[id].fillSeats(upTo: 5); run(0.5) }
         self[id].start()
         run(0.5)
     }

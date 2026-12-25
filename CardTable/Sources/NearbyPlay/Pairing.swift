@@ -2,6 +2,19 @@
 import CryptoKit
 import Foundation
 
+/// Who is at the door. Both halves of the check cover it, so nobody can change it on the way.
+public struct Visitor: Codable, Hashable, Sendable {
+    public let name: String
+    public let face: String
+
+    public init(name: String, face: String) {
+        self.name = name
+        self.face = face
+    }
+
+    var parts: [Data] { [Data(name.utf8), Data(face.utf8)] }
+}
+
 /// How two phones that have never met agree on a key, with a number people can compare.
 ///
 /// The guest commits to its half before it sees the host's, so someone in between can't
@@ -21,8 +34,8 @@ struct Pairing {
         half = Half(publicKey: privateKey.publicKey.rawRepresentation, nonce: nonce)
     }
 
-    static func commitment(to half: Half, name: String) -> Data {
-        digest("commitment", [half.publicKey, half.nonce, Data(name.utf8)])
+    static func commitment(to half: Half, from visitor: Visitor) -> Data {
+        digest("commitment", [half.publicKey, half.nonce] + visitor.parts)
     }
 
     struct Agreement {
@@ -32,11 +45,11 @@ struct Pairing {
     }
 
     /// Both phones call this with the same guest and host halves.
-    func agree(guest: Half, host: Half, name: String) throws -> Agreement {
+    func agree(guest: Half, host: Half, visitor: Visitor) throws -> Agreement {
         let other = half == guest ? host : guest
         let secret = try privateKey.sharedSecretFromKeyAgreement(
             with: Curve25519.KeyAgreement.PublicKey(rawRepresentation: other.publicKey))
-        let transcript = [guest.publicKey, guest.nonce, host.publicKey, host.nonce, Data(name.utf8)]
+        let transcript = [guest.publicKey, guest.nonce, host.publicKey, host.nonce] + visitor.parts
         let number = Self.digest("code", transcript).prefix(4).reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
         let digits = String(number % 10_000)
         return Agreement(

@@ -23,7 +23,6 @@ public final class NearbyLink {
     private var listener: NWListener?
     private var browser: NWBrowser?
     private var door: Door?
-    private var doorName: String?
     private var pipes: [String: Pipe] = [:]
     private var dialing: [String: Pipe] = [:]
     /// Connected, but haven't said which phone they are.
@@ -56,7 +55,7 @@ public final class NearbyLink {
         browser?.cancel()
         listener = nil
         browser = nil
-        setDoor(hostName: nil)
+        setDoor(nil)
         for pipe in Array(pipes.values) + Array(dialing.values) + Array(strangers.values) { pipe.close() }
         pipes = [:]
         dialing = [:]
@@ -80,19 +79,22 @@ public final class NearbyLink {
     // MARK: Letting people in
 
     /// Only the phone that deals keeps the door open. Nil closes it.
-    public func setDoor(hostName: String?) {
-        guard hostName != doorName else { return }
-        doorName = hostName
-        door?.isWanted = false
-        door?.close()
-        door = hostName.map { name in
-            Door(secret: secret, hostName: name) { [weak self] in
-                (self?.pipes.count ?? 0) + 1 >= Self.mostPhones
-            }
+    public func setDoor(_ sign: TableSign?) {
+        guard let sign else {
+            door?.isWanted = false
+            door?.close()
+            door = nil
+            return
         }
-        door?.onRequests = { [weak self] in self?.onRequests($0) }
-        door?.onDenied = { [weak self] in self?.onDenied() }
-        door?.open()
+        if let door {
+            door.sign = sign
+            return
+        }
+        let door = Door(secret: secret, sign: sign)
+        door.onRequests = { [weak self] in self?.onRequests($0) }
+        door.onDenied = { [weak self] in self?.onDenied() }
+        door.open()
+        self.door = door
     }
 
     public func respond(to request: JoinRequest, letIn: Bool) { door?.respond(to: request.id, letIn: letIn) }

@@ -74,7 +74,8 @@ public enum TableMessage: Codable, Sendable {
     public enum Request: Codable, Sendable {
         case act(PlayerAction)
         case start
-        case fillEmptySeats(Bool)
+        /// Simulated players bring the table up to this many. They leave as people join.
+        case fillSeats(upTo: Int)
         case backToLobby
     }
 }
@@ -84,7 +85,11 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public let term: Int
     public var sequence = 0
     public let people: [Person]
-    public let fillsEmptySeats: Bool
+    /// The player whose phone deals.
+    public let host: PlayerID
+    public let filledSeats: Int
+    /// The most who can play with this deck.
+    public let capacity: Int
     public let canStart: Bool
     /// Nil in the lobby.
     public let table: PublicTable?
