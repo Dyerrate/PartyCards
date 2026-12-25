@@ -408,10 +408,9 @@ struct ShortCard: View {
 
     var body: some View {
         let shape = FoldedCard(radius: 10, corner: 28)
-        let text = TextFit.card(
-            card.text, width: width, padding: 10, top: 7, corner: 28, largest: 18, smallest: 13, deepest: wordsHeight)
+        let text = words
         let top = max(wordsHeight, text.top + CGFloat(text.lines.count) * text.size) + 4
-        let art = max(40, min(width * 0.86, height < 100 ? (height - top) * 1.15 : width * 0.8))
+        let art = max(36, min(width * 0.86, height < 100 ? height - top : width * 0.8))
         ZStack(alignment: .topLeading) {
             Stock(type: card.type, shape: shape, edge: 2, border: 2.5)
             ZStack(alignment: .topLeading) {
@@ -426,10 +425,33 @@ struct ShortCard: View {
             Lines(lines: text.lines, size: text.size, lineHeight: 1, alignment: .leading)
                 .foregroundStyle(Palette.ink)
                 .at(10, text.top)
-            if mark != .none { MarkChip(mark: mark).at(width - MarkChip.width - 5, wordsHeight - 16) }
+            if mark != .none { MarkChip(mark: mark).at(width - MarkChip.width - 5, chipTop) }
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .cardAccessibility(card, mark: mark)
+    }
+
+    private var chipTop: CGFloat { wordsHeight - 16 }
+
+    /// The words, as large as they can be without running under the chip of a marked card.
+    private var words: TextFit.Block {
+        func fit(_ largest: CGFloat) -> TextFit.Block {
+            TextFit.card(
+                card.text, width: width, padding: 10, top: 7, corner: 28, largest: largest, smallest: 13, deepest: wordsHeight)
+        }
+        guard mark != .none else { return fit(18) }
+        func isClear(_ text: TextFit.Block) -> Bool {
+            text.lines.enumerated().allSatisfy { row, line in
+                text.top + CGFloat(row + 1) * text.size <= chipTop + 2
+                    || 10 + TextFit.width(line, text.size) <= width - MarkChip.width - 9
+            }
+        }
+        for size in stride(from: CGFloat(18), through: 13, by: -0.5) {
+            let text = fit(size)
+            if isClear(text) { return text }
+        }
+        return TextFit.card(
+            card.text, width: width, padding: 10, top: 7, corner: 28, largest: 13, smallest: 10, deepest: chipTop + 2)
     }
 }
 
@@ -460,9 +482,14 @@ struct Slip: View {
     /// The largest size. Words shrink a little before they take a second line.
     var largest: CGFloat = 17
     var room: CGFloat = 262
+    /// Set when the size has been settled together with the other cards of an answer.
+    var words: TextFit.Block?
+
+    /// How much of the text size goes to the space around the words.
+    static let padding: CGFloat = 2.85
 
     var body: some View {
-        let words = TextFit.slip(card.text, largest: largest, width: room, padding: 2.85)
+        let words = words ?? TextFit.slip(card.text, largest: largest, width: room, padding: Self.padding)
         let lines = words.lines, size = words.size, cut = size * 0.62
         HStack(alignment: .top, spacing: 0) {
             TypeIcon(type: card.type, size: size * 0.95, color: card.type.fill)

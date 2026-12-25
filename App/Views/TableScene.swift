@@ -171,6 +171,8 @@ struct CandleHeader: View {
     var onDetail: () -> Void = {}
 
     private var isLow: Bool { share < 0.25 && !isSnuffed }
+    /// The snuffer reaches 9 points past the flame, and the round takes up the last 90.
+    private var hidesDetail: Bool { isSnuffed && Candle.flame(min(1, max(0, share)), width) + 9 > width - 90 }
 
     var body: some View {
         let share = min(1, max(0, share))
@@ -204,6 +206,7 @@ struct CandleHeader: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Leave the game")
+            .opacity(hidesDetail ? 0 : 1)
             .at(width - 130, -12)
             if isSnuffed { Picture("part-snuffer", Candle.flame(share, width) - 88, -7, 97, 53) }
         }

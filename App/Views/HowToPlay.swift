@@ -86,7 +86,7 @@ struct HowToPlayScreen: View {
         return Paper(line: 3) {
             VStack(spacing: isLast ? 8 : 11) {
                 Text(page.title).display(isLast ? 31 : 34, minimum: 24).lineLimit(1).accessibilityAddTraits(.isHeader)
-                if isLast { points } else { EvenLines { Text(.init(page.text)).bodyText(19).lineSpacing(3) } }
+                if isLast { points } else { EvenLines { MarkedText(page.text, size: 19).lineSpacing(3) } }
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, 14)
@@ -158,7 +158,7 @@ private struct GuidePicture: View {
                 figure(.goose, .smug, 150, 134, 190)
                 figure(.toad, .smug, 150, 256, 190, isFlipped: true)
                 LidTop(top: 176)
-                Button("Join a game") {}.buttonStyle(PlateButton(height: 50, padding: 20)).allowsHitTesting(false).at(118, 196, width: 154)
+                Button("Join a game") {}.buttonStyle(PlateButton(height: 50, padding: 14, hasScrews: false)).allowsHitTesting(false).at(118, 196, width: 154)
             case 1:
                 figure(.possum, .laugh, 144, 76, 200)
                 figure(.pig, .laugh, 144, 314, 200, isFlipped: true)

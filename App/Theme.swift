@@ -249,6 +249,28 @@ private struct BodyText: ViewModifier {
     }
 }
 
+/// Small print in which the names of buttons, written between pairs of asterisks, stand out. The
+/// app's variable font has no bold for Markdown to find, so each part gets its own.
+struct MarkedText: View {
+    private let text: String
+    @ScaledMetric private var size: CGFloat
+
+    init(_ text: String, size: CGFloat = 16) {
+        self.text = text
+        _size = ScaledMetric(wrappedValue: size, relativeTo: .body)
+    }
+
+    var body: some View {
+        var words = AttributedString()
+        for (index, part) in text.components(separatedBy: "**").enumerated() {
+            var run = AttributedString(part)
+            run.font = Fonts.interface(size, weight: index.isMultiple(of: 2) ? 600 : 800)
+            words += run
+        }
+        return Text(words)
+    }
+}
+
 /// An engraved plate: brass for the main thing to do, paper for anything else.
 struct PlateButton: ButtonStyle {
     enum Metal { case brass, paper }
@@ -256,6 +278,8 @@ struct PlateButton: ButtonStyle {
     var height: CGFloat = 56
     /// How much room the label may take before it shrinks.
     var padding: CGFloat = 30
+    /// The screws or stars at the ends. A small plate has no room for them.
+    var hasScrews = true
 
     func makeBody(configuration: Configuration) -> some View {
         let isBrass = metal == .brass, shape = RoundedRectangle(cornerRadius: 9)
@@ -275,7 +299,7 @@ struct PlateButton: ButtonStyle {
                     LinearGradient(
                         colors: [isBrass ? Color(hex: 0xFFECBF) : .white, .clear], startPoint: .top,
                         endPoint: UnitPoint(x: 0.5, y: 0.2)), lineWidth: 2)
-                Engraving(isBrass: isBrass)
+                Engraving(isBrass: isBrass, hasScrews: hasScrews)
             }
             .background { shape.fill(isBrass ? Palette.brassLo : Color(hex: 0xD4AE72)).offset(y: depth) }
             .background { shape.inset(by: 1).fill(Palette.shadow).offset(y: depth + 5) }
@@ -287,6 +311,7 @@ struct PlateButton: ButtonStyle {
     /// The line round the edge, with a screw or a star at each end.
     private struct Engraving: View {
         let isBrass: Bool
+        let hasScrews: Bool
 
         var body: some View {
             Canvas { context, size in
@@ -303,7 +328,7 @@ struct PlateButton: ButtonStyle {
                 path.addLine(to: CGPoint(x: i, y: i + q))
                 path.addQuadCurve(to: CGPoint(x: i + q, y: i), control: CGPoint(x: i + q, y: i + q))
                 context.stroke(path, with: line, lineWidth: 2)
-                for x in [16, w - 16] {
+                for x in hasScrews ? [16, w - 16] : [] {
                     if isBrass {
                         func disc(_ y: CGFloat, _ r: CGFloat) -> Path {
                             Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))

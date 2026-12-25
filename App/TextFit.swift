@@ -56,7 +56,7 @@ enum TextFit {
         _ text: String, width cardWidth: CGFloat, padding: CGFloat, top: CGFloat, corner: CGFloat,
         largest: CGFloat, smallest: CGFloat, deepest: CGFloat
     ) -> Block {
-        let key = "\(text)|\(cardWidth)|\(deepest)"
+        let key = "\(text)|\(cardWidth)|\(deepest)|\(largest)"
         if let known = cards[key] { return known }
         let words = split(text)
         func at(_ size: CGFloat, _ limit: CGFloat) -> (block: Block, slack: CGFloat)? {
@@ -129,6 +129,16 @@ enum TextFit {
         }
         let lines = evenest(split(text), 2) { width($1, largest) <= room - padding * largest }?.lines
         return Block(size: largest, lines: lines ?? [text])
+    }
+
+    /// The cards of one answer, all in the size of the one that has to shrink the most.
+    static func slips(_ cards: [(text: String, room: CGFloat)], largest: CGFloat, padding: CGFloat = 0) -> [Block] {
+        let size = cards.map { slip($0.text, largest: largest, width: $0.room, padding: padding).size }.min() ?? largest
+        return cards.map { card in
+            let room = card.room - padding * size
+            if width(card.text, size) <= room { return Block(size: size, lines: [card.text]) }
+            return Block(size: size, lines: evenest(split(card.text), 2) { width($1, size) <= room }?.lines ?? [card.text])
+        }
     }
 }
 

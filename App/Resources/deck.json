@@ -107,13 +107,13 @@
     {
       "id": "P18",
       "type": "person",
-      "text": "The divorce lawyer's wife",
+      "text": "The divorce lawyer’s wife",
       "art": 1
     },
     {
       "id": "P19",
       "type": "person",
-      "text": "The mortician's assistant",
+      "text": "The mortician’s assistant",
       "art": 3
     },
     {
@@ -137,7 +137,7 @@
     {
       "id": "P23",
       "type": "person",
-      "text": "The bride's second choice",
+      "text": "The bride’s second choice",
       "art": 0
     },
     {
@@ -257,7 +257,7 @@
     {
       "id": "T15",
       "type": "thing",
-      "text": "The neighbor's garden hose",
+      "text": "The neighbor’s garden hose",
       "art": 1
     },
     {
@@ -329,7 +329,7 @@
     {
       "id": "T27",
       "type": "thing",
-      "text": "The world's loudest zipper",
+      "text": "The world’s loudest zipper",
       "art": 3
     },
     {
@@ -618,7 +618,7 @@
     },
     {
       "id": "Q04",
-      "text": "We don't talk about what happened in the hot tub"
+      "text": "We don’t talk about what happened in the hot tub"
     },
     {
       "id": "Q05",

@@ -231,7 +231,7 @@ struct StepsCard: View {
                             .background(
                                 LinearGradient(colors: [Color(hex: 0xFBD070), Palette.brass], startPoint: .top, endPoint: .bottom), in: Circle())
                             .background { Circle().fill(Palette.brassLo).offset(y: 3) }
-                        Text(.init(step)).bodyText(18).fixedSize(horizontal: false, vertical: true)
+                        MarkedText(step, size: 18).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
                     .padding(.vertical, 11)

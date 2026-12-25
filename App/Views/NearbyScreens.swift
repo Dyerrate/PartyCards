@@ -48,7 +48,7 @@ struct NearbyAskScreen: View {
                     : "To find your friends’ table, your phone has to look for other phones in the room.",
                 foot: "Tap Allow when it asks", titleSize: 31)
                 .at(20, 420, width: 350)
-            Button(isHosting ? "Host a table" : "Find a table", action: onGo)
+            Button(isHosting ? "Start a game" : "Join a game", action: onGo)
                 .buttonStyle(PlateButton(height: 60))
                 .at(20, height - 120, width: 350)
         }
@@ -76,7 +76,7 @@ struct NearbyDeniedScreen: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
                 .buttonStyle(PlateButton())
-                Button("Play over FaceTime", action: onFaceTime).buttonStyle(PlateButton(metal: .paper, height: 46))
+                Button("Play on FaceTime", action: onFaceTime).buttonStyle(PlateButton(metal: .paper, height: 46))
             }
             .at(20, height - 148, width: 350)
         }
@@ -125,8 +125,7 @@ struct NearbyFindScreen: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .at(0, 184, width: 390, height: tables.count > 2 ? height - 330 : 250)
-                Text("Not here? Ask them to tap **Start a game**.\nOn FaceTime? Tap the invite on the call instead.")
-                    .bodyText()
+                MarkedText("Not here? Ask them to tap **Start a game**.\nOn FaceTime? Tap the invite on the call instead.")
                     .multilineTextAlignment(.center)
                     .at(20, height - 128, width: 350, alignment: .top)
             } else {
