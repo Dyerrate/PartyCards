@@ -92,6 +92,18 @@ import Testing
         for card in try game.view("P1").hand { #expect(!json.contains("\"\(card.id)\"")) }
     }
 
+    /// Someone who is only watching gets the public table, which must hold no secrets.
+    @Test func publicTableHoldsNoSecretsBeforeTheUnmask() throws {
+        var game = try Harness()
+        game.run(to: .build)
+        let placed = try game.view("P1").hand[0]
+        try game.engine.handle(.place(cardID: placed.id), from: "P1")
+        let json = String(decoding: try JSONEncoder().encode(game.engine.publicTable), as: UTF8.self)
+        for card in Harness.deck().cards { #expect(!json.contains("\"\(card.id)\"")) }
+        game.run(to: .vote)
+        #expect(game.engine.publicTable.result == nil)
+    }
+
     /// Answers are numbered in shuffled order, so a number can't be matched to a seat.
     @Test func answerOrderDoesNotFollowSeatOrder() throws {
         let orders = try (0..<20).map { seed in

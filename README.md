@@ -3,7 +3,7 @@
 Working title in `Config/Game.xcconfig` (`GAME_NAME`), the only place it is set.
 
 ## Status
-- **Tested:** the rules and simulated players in `CardTable/` (46 tests, Swift 6.1 on Linux).
+- **Tested:** the rules and simulated players in `CardTable/` (47 tests, Swift 6.1 on Linux).
 - **Not compiled yet:** the SwiftUI app in `App/`. It needs Xcode 16 or later. Expect a few build fixes.
 - **Look:** design spec v1, used as a stand-in until the table-based redesign arrives.
 
@@ -34,6 +34,5 @@ The number of players is set on the home screen.
 
 ## Known gaps
 - Timers pause while the app is in the background (test case TC38 proposes the opposite, undecided).
-- When the build timer runs out, unplayed cards on the table return to the hand and one random card is played. `timeoutPlaysCardsOnTable` switches this.
 - Not built from the spec: deal animation, play-face-down flip, points counting up.
 - An iPhone SE screen is tight on the build screen and needs checking.

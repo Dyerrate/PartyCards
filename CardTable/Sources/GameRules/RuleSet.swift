@@ -25,9 +25,9 @@ public struct RuleSet: Equatable, Sendable {
     // Working defaults that the product owner has not confirmed yet.
     /// The same player can be the saboteur twice running.
     public var saboteurMayRepeat = true
-    /// What happens to cards already on the table when the build timer runs out. When false they
-    /// go back to the hand and the usual timeout play is made; when true they are played.
-    public var timeoutPlaysCardsOnTable = false
+    /// What happens to cards already on the table when the build timer runs out. When true they
+    /// are played; when false they go back to the hand and one random card is played.
+    public var timeoutPlaysCardsOnTable = true
     /// The saboteur escapes when fewer than this share of the other players pick them.
     public var catchShare = 0.5
 

@@ -89,26 +89,43 @@ public struct RoundResult: Codable, Hashable, Sendable {
     public let points: [PlayerID: PointsEarned]
 }
 
-/// What one player is allowed to know. This is the only thing that leaves the host,
-/// so a secret that isn't on this type, or is only here for its owner, can't leak.
-public struct PlayerView: Codable, Hashable, Sendable {
+/// What everyone may see. Someone who is only watching gets this and nothing else.
+public struct PublicTable: Codable, Hashable, Sendable {
     public struct Seat: Codable, Hashable, Identifiable, Sendable {
         public let player: Player
         public let score: Int
         /// Done with the role screen, locked in while building, or both votes cast while voting.
+        /// How many cards a player has put down is left out on purpose: it would give away
+        /// which answer is theirs.
         public let isReady: Bool
         public var id: PlayerID { player.id }
     }
 
-    public let me: PlayerID
     public let phase: Phase
     public let round: Int
     public let rounds: Int
     public let pointsMultiplier: Int
     public let prompt: Prompt
     public let seats: [Seat]
+    /// The answers flipped so far.
+    public let answers: [Answer]
+    public let answerCount: Int
+    /// Set during the unmask and after the game.
+    public let result: RoundResult?
+    /// Set once the game is over. More than one player means a shared win.
+    public let winners: [PlayerID]
+    /// Set once the game is over, unless nobody got a single vote. The earliest wins a tie.
+    public let bestAnswer: BestAnswer?
+}
 
-    // Private to this player.
+/// What one player is allowed to know: the public table and their own secrets.
+/// Everything else stays with the dealer, inside `GameEngine`.
+@dynamicMemberLookup
+public struct PlayerView: Codable, Hashable, Sendable {
+    public typealias Seat = PublicTable.Seat
+
+    public let table: PublicTable
+    public let me: PlayerID
     public let hand: [Card]
     public let onTable: [Card]
     public let isLockedIn: Bool
@@ -119,17 +136,11 @@ public struct PlayerView: Codable, Hashable, Sendable {
     public let myFunniestVote: AnswerID?
     public let mySaboteurVote: AnswerID?
 
-    /// The answers flipped so far.
-    public let answers: [Answer]
-    public let answerCount: Int
-
-    /// Set during the unmask and after the game.
-    public let result: RoundResult?
-    /// Set once the game is over. More than one player means a shared win.
-    public let winners: [PlayerID]
-    /// Set once the game is over, unless nobody got a single vote. The earliest wins a tie.
-    public let bestAnswer: BestAnswer?
-
     /// The card this player has to include in their answer, if any.
     public var requiredCard: Card? { isSaboteur ? markedCard : nil }
+
+    /// Reads public facts straight from the table, for example `view.phase`.
+    public subscript<Value>(dynamicMember path: KeyPath<PublicTable, Value>) -> Value {
+        table[keyPath: path]
+    }
 }

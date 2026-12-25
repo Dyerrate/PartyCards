@@ -254,8 +254,8 @@ public struct GameEngine {
         }
     }
 
-    /// The build timer ran out, so one random card is played, or the planted card for the
-    /// saboteur. `timeoutPlaysCardsOnTable` decides whether cards already on the table count.
+    /// The build timer ran out. Cards already on the table are played, or one random card if
+    /// there are none. The planted card always goes in, replacing the last of three.
     private mutating func fillInUnfinishedAnswer(for player: PlayerID) {
         var cards = round.onTable[player, default: []]
         if !rules.timeoutPlaysCardsOnTable {
@@ -370,16 +370,27 @@ public struct GameEngine {
         }
     }
 
-    public func view(for player: PlayerID) throws -> PlayerView {
-        guard let hand = hands[player] else { throw RuleViolation.unknownPlayer }
-        return PlayerView(
-            me: player,
+    /// What anyone may see, including people who are only watching.
+    public var publicTable: PublicTable {
+        PublicTable(
             phase: phase,
             round: round.number,
             rounds: rules.rounds,
             pointsMultiplier: rules.multiplier(forRound: round.number),
             prompt: round.prompt,
             seats: players.map { .init(player: $0, score: scores[$0.id]!, isReady: isReady($0.id)) },
+            answers: round.submissions.prefix(revealedCount).map { Answer(id: $0.id, cards: $0.cards) },
+            answerCount: players.count,
+            result: phase == .unmask || phase == .finished ? round.result : nil,
+            winners: winners,
+            bestAnswer: phase == .finished ? bestAnswer : nil)
+    }
+
+    public func view(for player: PlayerID) throws -> PlayerView {
+        guard let hand = hands[player] else { throw RuleViolation.unknownPlayer }
+        return PlayerView(
+            table: publicTable,
+            me: player,
             hand: CardType.allCases.flatMap { type in hand.filter { $0.type == type } },
             onTable: round.onTable[player, default: []],
             isLockedIn: round.lockedIn.contains(player),
@@ -387,11 +398,6 @@ public struct GameEngine {
             markedCard: round.markedCards[player]!,
             myAnswer: round.submissions.first { $0.author == player }?.id,
             myFunniestVote: round.funniestVotes[player],
-            mySaboteurVote: round.saboteurVotes[player],
-            answers: round.submissions.prefix(revealedCount).map { Answer(id: $0.id, cards: $0.cards) },
-            answerCount: players.count,
-            result: phase == .unmask || phase == .finished ? round.result : nil,
-            winners: winners,
-            bestAnswer: phase == .finished ? bestAnswer : nil)
+            mySaboteurVote: round.saboteurVotes[player])
     }
 }

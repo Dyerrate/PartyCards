@@ -129,9 +129,11 @@ import Testing
         #expect(throws: SetupError.unknownForcedSaboteur) { try Harness(rules: rules) }
     }
 
-    @Test func timeoutReturnsUnlockedCardsAndPlaysOne() throws {
+    @Test func timeoutCanReturnUnlockedCardsAndPlayOne() throws {
+        var rules = RuleSet()
+        rules.timeoutPlaysCardsOnTable = false
         for seed in 0..<20 {
-            var game = try Harness(seed: UInt64(seed))
+            var game = try Harness(seed: UInt64(seed), rules: rules)
             game.run(to: .build)
             for id in game.ids {
                 for card in try game.view(id).hand.prefix(3) {
@@ -149,14 +151,8 @@ import Testing
         }
     }
 
-    private var keepingCards: RuleSet {
-        var rules = RuleSet()
-        rules.timeoutPlaysCardsOnTable = true
-        return rules
-    }
-
-    @Test func timeoutCanKeepCardsAlreadyOnTheTable() throws {
-        var game = try Harness(rules: keepingCards)
+    @Test func timeoutKeepsCardsAlreadyOnTheTable() throws {
+        var game = try Harness()
         game.run(to: .build)
         let id = game.honest[0]
         let cards = Array(try game.view(id).hand.prefix(2))
@@ -165,8 +161,8 @@ import Testing
         #expect(game.engine.round.submissions.first { $0.author == id }?.cards == cards)
     }
 
-    @Test(arguments: 1...3) func timeoutCanAddThePlantedCardToTheSaboteursTable(placed: Int) throws {
-        var game = try Harness(rules: keepingCards)
+    @Test(arguments: 1...3) func timeoutAddsThePlantedCardToTheSaboteursTable(placed: Int) throws {
+        var game = try Harness()
         game.run(to: .build)
         let id = game.saboteur, planted = game.engine.round.plantedCard
         for card in try game.view(id).hand.filter({ $0 != planted }).prefix(placed) {
