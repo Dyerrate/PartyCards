@@ -8,12 +8,26 @@ struct PartyCardsApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(model: model)
+            content
                 .onChange(of: scenePhase) { _, phase in
                     model.scenePhaseChanged(
                         isActive: phase == .active, isInBackground: phase == .background)
                 }
         }
+    }
+
+    @ViewBuilder private var content: some View {
+        #if DEBUG
+        if let name = model.options.screen {
+            GalleryScreen(name: name)
+        } else if model.options.opensGallery {
+            GalleryList()
+        } else {
+            RootView(model: model)
+        }
+        #else
+        RootView(model: model)
+        #endif
     }
 }
 
@@ -25,13 +39,17 @@ struct RootView: View {
     var body: some View {
         Group {
             if model.isShared, model.profile == nil {
-                ProfileScreen(model: model) {}
+                ProfileScreen(model: model, onBack: model.quit) {}
             } else if let table = model.table {
                 GameScreen(model: model, table: table, hand: model.view)
             } else if model.isShared {
                 LobbyScreen(model: model)
             } else {
-                HomeScreen(model: model)
+                if let step = model.nearby.step {
+                    NearbyFlow(model: model, step: step)
+                } else {
+                    HomeScreen(model: model)
+                }
             }
         }
         .task { await model.run() }

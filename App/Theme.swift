@@ -373,6 +373,7 @@ struct Stage<Content: View>: View {
             let stageHeight = max(height, screen.size.height / scale)
             ZStack(alignment: .topLeading) { content(stageHeight) }
                 .frame(width: width, height: stageHeight, alignment: .topLeading)
+                .environment(\.stageBleed, max(0, (screen.size.width / scale - width) / 2))
                 .coordinateSpace(.named("stage"))
                 .scaleEffect(scale, anchor: .top)
                 .frame(width: screen.size.width, height: screen.size.height, alignment: .top)
@@ -381,6 +382,18 @@ struct Stage<Content: View>: View {
         .foregroundStyle(Palette.cream)
         // Positions are fixed, so the very largest text sizes would overlap.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}
+
+private struct StageBleedKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    /// How far the screen reaches past each side of the stage, on phones with a squarer shape.
+    var stageBleed: CGFloat {
+        get { self[StageBleedKey.self] }
+        set { self[StageBleedKey.self] = newValue }
     }
 }
 
@@ -408,21 +421,51 @@ struct Picture: View {
     let name: String
     let x, y, width, height: CGFloat
     var isFlipped = false
+    /// Stretches a picture as wide as the artboard to both edges of the screen.
+    var isFullWidth = false
+    @Environment(\.stageBleed) private var bleed
 
-    init(_ name: String, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, isFlipped: Bool = false) {
+    init(
+        _ name: String, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat,
+        isFlipped: Bool = false, isFullWidth: Bool = false
+    ) {
         self.name = name
         self.x = x
         self.y = y
         self.width = width
         self.height = height
         self.isFlipped = isFlipped
+        self.isFullWidth = isFullWidth
+    }
+
+    var body: some View {
+        let extra = isFullWidth ? bleed : 0
+        Image(name)
+            .resizable()
+            .scaleEffect(x: isFlipped ? -1 : 1)
+            .at(x - extra, y, width: width + 2 * extra, height: height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A picture placed by its top left corner and width. Its height follows.
+struct Prop: View {
+    let name: String
+    let x, y, width: CGFloat
+
+    init(_ name: String, _ x: CGFloat, _ y: CGFloat, _ width: CGFloat) {
+        self.name = "prop-\(name)"
+        self.x = x
+        self.y = y
+        self.width = width
     }
 
     var body: some View {
         Image(name)
             .resizable()
-            .scaleEffect(x: isFlipped ? -1 : 1)
-            .at(x, y, width: width, height: height)
+            .aspectRatio(contentMode: .fit)
+            .at(x, y, width: width)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -434,7 +477,8 @@ struct LidTop: View {
     var isNight = false
 
     var body: some View {
-        Picture(isNight ? "part-tabletop-night" : "part-tabletop-day", 0, top - 10, 390, 746)
+        // Taller than the picture's own 746 when it has to start high on a tall phone.
+        Picture(isNight ? "part-tabletop-night" : "part-tabletop-day", 0, top - 10, 390, 790, isFullWidth: true)
     }
 }
 
@@ -451,43 +495,5 @@ struct Shade: View {
             .offset(x: -60, y: -60)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-    }
-}
-
-/// Lays views out left to right and wraps onto new lines.
-struct FlowLayout: Layout {
-    var spacing: CGFloat = 4
-    /// Space between lines. The same as `spacing` unless set.
-    var lineSpacing: CGFloat?
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        arrange(subviews, width: proposal.width ?? .infinity).size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = arrange(subviews, width: bounds.width).frames
-        for (subview, frame) in zip(subviews, frames) {
-            subview.place(
-                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                proposal: ProposedViewSize(frame.size))
-        }
-    }
-
-    private func arrange(_ subviews: Subviews, width: CGFloat) -> (frames: [CGRect], size: CGSize) {
-        var frames: [CGRect] = []
-        var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0, widest: CGFloat = 0
-        for subview in subviews {
-            let size = subview.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
-            if x > 0, x + size.width > width {
-                x = 0
-                y += lineHeight + (lineSpacing ?? spacing)
-                lineHeight = 0
-            }
-            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
-            x += size.width + spacing
-            lineHeight = max(lineHeight, size.height)
-            widest = max(widest, x - spacing)
-        }
-        return (frames, CGSize(width: widest, height: y + lineHeight))
     }
 }

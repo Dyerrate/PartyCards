@@ -1,78 +1,60 @@
 import GameRules
 import SwiftUI
 
-/// The player's cards along the bottom edge. Tap one, or drag or flick it up, to put it on
-/// the table.
+/// The player's cards along the bottom edge. Tap one, or drag or flick it up, to put it on the lid.
 struct HandView: View {
     let view: PlayerView
+    let stageHeight: CGFloat
     var isLandscape = false
     var canPlay = false
-    /// The table's near edge on the stage. A card let go above it is played.
-    var tableEdge: CGFloat = 0
     var onPlay: (Card) -> Void = { _ in }
 
-    static let stripHeight: CGFloat = 62
-    static let stripVisible: CGFloat = 44
-    /// Room for all seven strips. Cards that leave don't move the bottom edge.
-    static let stackHeight = stripVisible * 6 + stripHeight + 14
+    /// How much of each strip shows above the next one.
+    static let visible: CGFloat = 44
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragging: String?
     @State private var dragOffset: CGSize = .zero
     @State private var isPastEdge = false
 
+    /// A card let go above this is played.
+    private var tableEdge: CGFloat { isLandscape ? 250 : stageHeight - 330 }
+
+    /// Where the hand starts, for a given number of cards.
+    static func top(_ count: Int, stageHeight: CGFloat) -> CGFloat {
+        stageHeight + 6 - visible * CGFloat(count - 1) - HandStrip.size.height
+    }
+
     var body: some View {
-        Group {
-            if isLandscape {
-                LazyVGrid(columns: Array(repeating: GridItem(spacing: 6), count: 4), spacing: 6) {
-                    ForEach(view.hand) { card in
-                        interactive(card) {
-                            CardTile(
-                                card: card, textSize: 19, minimumSize: 13, lines: 2, iconSize: 18,
-                                mark: Mark(card: card, in: view))
-                                .frame(height: 72)
-                        }
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(view.hand.enumerated()), id: \.element.id) { index, card in
+                let spot = isLandscape ? tile(index)
+                    : CGPoint(x: 8, y: Self.top(view.hand.count, stageHeight: stageHeight) + CGFloat(index) * Self.visible)
+                interactive(card) {
+                    if isLandscape {
+                        ShortCard(card: card, width: 175, height: 134, mark: Mark(card: card, in: view))
+                    } else {
+                        HandStrip(card: card, mark: Mark(card: card, in: view))
                     }
                 }
-            } else {
-                VStack(spacing: Self.stripVisible - Self.stripHeight) {
-                    ForEach(view.hand) { card in
-                        interactive(card) { strip(card) }
-                    }
-                }
+                .at(spot.x, spot.y)
+                .zIndex(dragging == card.id ? 100 : Double(index))
+                .transition(.opacity)
             }
         }
         .animation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.32, dampingFraction: 0.7),
                    value: view.hand)
-        .sensoryFeedback(.selection, trigger: isPastEdge) { _, isPast in isPast }
+        .thud(.selection, trigger: isPastEdge) { _, isPast in isPast }
         .onChange(of: canPlay) { _, _ in endDrag() }
     }
 
-    private func strip(_ card: Card) -> some View {
-        let mark = Mark(card: card, in: view)
-        return HStack(spacing: 8) {
-            Text(card.text).display(21, minimum: 16).lineLimit(1)
-            Spacer(minLength: 0)
-            if mark != .none { MarkChip(isPlanted: mark == .planted) }
-            TypeIcon(type: card.type, size: 20)
-        }
-        .foregroundStyle(card.type.ink)
-        .padding(.horizontal, 14)
-        // The part below is covered by the next strip.
-        .padding(.bottom, 16)
-        .frame(height: Self.stripHeight)
-        .background {
-            Corners.strip
-                .fill(card.type.fill)
-                .overlay(alignment: .top) {
-                    Corners.strip.strokeBorder(.white.opacity(0.3), lineWidth: 3).mask(alignment: .top) {
-                        Rectangle().frame(height: 14)
-                    }
-                }
-                .compositingGroup()
-                .shadow(color: Palette.shadow, radius: 0, x: 0, y: -3)
-        }
-        .cardAccessibility(card, mark: mark)
+    /// A back row and a front row in landscape, both centred.
+    private func tile(_ index: Int) -> CGPoint {
+        let count = view.hand.count, back = count > 4 ? (count + 1) / 2 : count
+        let isFront = index >= back, inRow = isFront ? count - back : back
+        let place = isFront ? index - back : index, step: CGFloat = 175 + 8.6
+        let x = 422 - (CGFloat(inRow) * step - 8.6) / 2 + CGFloat(place) * step
+        return CGPoint(x: x, y: count > 4 ? (isFront ? 319 : 268) : 296)
     }
 
     private func interactive(_ card: Card, @ViewBuilder content: () -> some View) -> some View {
@@ -81,7 +63,6 @@ struct HandView: View {
             .contentShape(Rectangle())
             .scaleEffect(isDragging && isPastEdge ? 1.04 : 1)
             .offset(isDragging ? dragOffset : .zero)
-            .zIndex(isDragging ? 1 : 0)
             .onTapGesture {
                 if canPlay { onPlay(card) }
             }
@@ -116,23 +97,40 @@ struct HandView: View {
     }
 }
 
-/// Drops over the hand while the screen is being shared or recorded. It is the same cloth
-/// and the same words whatever the player's role.
+/// Drops over the player's secrets while the screen is being shared or recorded. It is the same
+/// cloth and the same words whatever the role.
 struct HandCover: View {
+    let stageHeight: CGFloat
+    var isLandscape = false
     let onShowAnyway: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("Your hand is covered").display(30, minimum: 22)
-            Text("Your screen looks like it’s being shared or recorded, so everyone could see your cards.")
-                .bodyText()
-            Button("Show anyway", action: onShowAnyway).buttonStyle(ChunkyButton(isPrimary: false))
+        if isLandscape {
+            Palette.velvet
+                .overlay(alignment: .top) { Rectangle().fill(Palette.brass).frame(height: 5) }
+                .at(-60, 244, width: 964, height: 200)
+            HStack(spacing: 24) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Decency, please.").font(Fonts.display(28))
+                    Text("Your screen is being shared or recorded, so we’ve covered your cards.").bodyText(15)
+                }
+                Button("Show anyway", action: onShowAnyway).buttonStyle(PlateButton(metal: .paper, height: 50)).frame(width: 220)
+            }
+            .at(80, 266, width: 684)
+        } else {
+            Picture("part-pall", 0, stageHeight - 514, 390, 520, isFullWidth: true)
+            VStack(spacing: 14) {
+                Lines(lines: ["Decency,", "please."], size: 50).accessibilityAddTraits(.isHeader)
+                Text("Your screen is being shared or recorded, so we’ve covered your cards. Otherwise everyone could see them.")
+                    .bodyText(17)
+                Button("Show anyway", action: onShowAnyway)
+                    .buttonStyle(PlateButton(metal: .paper))
+                    .frame(width: 270)
+                    .padding(.top, 14)
+                Text("The candle’s still burning, so be quick.").bodyText(bold: true)
+            }
+            .multilineTextAlignment(.center)
+            .at(30, stageHeight - 422, width: 330, alignment: .top)
         }
-        .foregroundStyle(Palette.cream)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 30)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Palette.cover)
-        .overlay(alignment: .top) { Rectangle().fill(Palette.pinkEdge).frame(height: 14) }
     }
 }

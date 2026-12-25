@@ -610,15 +610,19 @@ struct NamePlate: View {
     let name: String
     var size: CGFloat = 15
     var minimumWidth: CGFloat = 0
+    /// A longer name shrinks to stay inside this.
+    var maximumWidth: CGFloat = 200
     var isDim = false
 
     var body: some View {
+        let padding: CGFloat = size >= 15 ? 14 : 12, room = maximumWidth - 2 * padding
+        let shrink = min(1, room / max(1, TextFit.width(name, size)))
         Text(name)
-            .font(Fonts.display(size))
+            .font(Fonts.display(size * shrink))
             .lineLimit(1)
             .fixedSize()
             .foregroundStyle(Palette.ink)
-            .padding(.horizontal, size >= 15 ? 14 : 12)
+            .padding(.horizontal, padding)
             .frame(minWidth: minimumWidth)
             .frame(height: 22)
             .background {

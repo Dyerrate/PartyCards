@@ -21,13 +21,13 @@ public struct LocalGame {
     }
 
     public init(
-        opponents: Int, deck: Deck, rules: RuleSet = RuleSet(),
+        name: String = "You", opponents: Int, deck: Deck, rules: RuleSet = RuleSet(),
         clock: any GameClock, random: any RandomNumberGenerator
     ) throws {
         var random = RandomSource(random)
         let rivals = Self.names.prefix(opponents).map { Player(id: $0.lowercased(), name: $0) }
         engine = try GameEngine(
-            players: [Player(id: Self.human, name: "You")] + rivals, deck: deck, rules: rules,
+            players: [Player(id: Self.human, name: name)] + rivals, deck: deck, rules: rules,
             clock: clock, random: SeededRandom(seed: random.next()))
         simulated = rivals.map { SimulatedPlayer(id: $0.id) }
         self.random = random

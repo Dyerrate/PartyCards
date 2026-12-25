@@ -47,6 +47,15 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     public let isSimulated: Bool
     public let presence: Presence
     public let place: Place
+
+    public init(id: PlayerID, name: String, face: String, isSimulated: Bool, presence: Presence, place: Place) {
+        self.id = id
+        self.name = name
+        self.face = face
+        self.isSimulated = isSimulated
+        self.presence = presence
+        self.place = place
+    }
 }
 
 public enum Notice: String, Codable, Sendable {

@@ -102,6 +102,13 @@ struct PlayTogetherButton: View {
     @StateObject private var call = GroupStateObserver()
     @State private var isInviting = false
     @State private var hasFailed = false
+    private let metal: PlateButton.Metal
+    private let height: CGFloat
+
+    init(metal: PlateButton.Metal = .brass, height: CGFloat = 56) {
+        self.metal = metal
+        self.height = height
+    }
 
     var body: some View {
         Button("Play over FaceTime") {
@@ -113,7 +120,7 @@ struct PlayTogetherButton: View {
                 do { hasFailed = try await !PlayTogether().activate() } catch { hasFailed = true }
             }
         }
-        .buttonStyle(ChunkyButton())
+        .buttonStyle(PlateButton(metal: metal, height: height))
         .sheet(isPresented: $isInviting) { InviteSheet() }
         .alert("SharePlay didn’t start", isPresented: $hasFailed) {
         } message: {
