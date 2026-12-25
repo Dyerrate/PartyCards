@@ -1,11 +1,10 @@
 import SwiftUI
 
 struct HomeScreen: View {
-    @Bindable var model: GameModel
+    let model: GameModel
     @State private var isRevealed = false
     @State private var showsGuide = false
     @State private var showsSettings = false
-    @State private var isPickingBots = false
 
     private struct Guest: Identifiable {
         let face: Face
@@ -41,18 +40,15 @@ struct HomeScreen: View {
             Picture("part-coffin-home", 0, 428, 390, 191)
             Prop("doily", 102, 463, 186)
             Prop("casserole", 111, 382, 168)
-            controls.at(20, height - 226, width: 350)
-            if isPickingBots, let range = model.opponentRange {
-                Palette.roomLo.opacity(0.8)
-                    .at(-60, 0, width: 510, height: height)
-                    .onTapGesture { isPickingBots = false }
-                    .accessibilityHidden(true)
-                soloCard(range).at(35, 300, width: 320)
-            }
+            controls.at(20, height - 214, width: 350)
         }
         .background { Room() }
-        .animation(.easeInOut(duration: 0.2), value: isPickingBots)
-        .fullScreenCover(isPresented: $showsGuide) { HowToPlayScreen() }
+        .fullScreenCover(isPresented: $showsGuide) {
+            HowToPlayScreen {
+                showsGuide = false
+                model.gather()
+            }
+        }
         .fullScreenCover(isPresented: $showsSettings) { SettingsScreen() }
     }
 
@@ -72,42 +68,15 @@ struct HomeScreen: View {
 
     private var controls: some View {
         VStack(spacing: 0) {
-            PlayTogetherButton(height: 60)
-            HStack(spacing: 12) {
-                Button("Host nearby") { model.nearby.begin(isHosting: true) }
-                Button("Join nearby") { model.nearby.begin(isHosting: false) }
-            }
-            .buttonStyle(PlateButton(metal: .paper, height: 50, padding: 26))
-            .padding(.top, 8)
-            WordButton("Play alone with bots", isUnderlined: true) { isPickingBots = true }
-                .disabled(model.opponentRange == nil)
-                .padding(.top, 4)
-            Text(model.startError ?? "For adults. 4 to \((model.opponentRange?.upperBound ?? 7) + 1) players, about 10 minutes.").bodyText(14)
+            Button("Start a game") { model.gather() }
+                .buttonStyle(PlateButton(height: 60))
+            Button("Join a game") { model.nearby.begin(isHosting: false) }
+                .buttonStyle(PlateButton(metal: .paper, height: 54))
+                .padding(.top, 8)
+            Text(model.startError ?? "For adults. 2 to \(model.mostPlayers) players, an iPhone each.").bodyText(14).padding(.top, 18)
         }
     }
 
-    private func soloCard(_ range: ClosedRange<Int>) -> some View {
-        Paper(hasCorners: true) {
-            VStack(spacing: 12) {
-                Text("Just you and the bots").display(24, minimum: 18).lineLimit(1).accessibilityAddTraits(.isHeader)
-                CountStepper(count: model.opponents, range: range, unit: "bot") { model.opponents = $0 }.frame(width: 170)
-                Text("Their taste is terrible and they vote at random.").bodyText(15).foregroundStyle(Palette.mutedInk)
-                Button("Deal me in") {
-                    isPickingBots = false
-                    model.start()
-                }
-                .buttonStyle(PlateButton())
-                Button { isPickingBots = false } label: {
-                    Text("Never mind").bodyText(bold: true).frame(minWidth: 120, minHeight: 44)
-                }
-                .buttonStyle(.plain)
-            }
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 20)
-            .padding(.top, 24)
-            .padding(.bottom, 6)
-        }
-    }
 }
 
 /// A word on a slip of paper under a black bar. Tap to slide the bar off, and again to put it back.

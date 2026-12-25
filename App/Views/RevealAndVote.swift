@@ -9,7 +9,9 @@ struct RevealScreen: View {
     var body: some View {
         // Everyone laughs at every answer, so no face can point to its author.
         TableScene(table: table, me: me, mood: table.answers.isEmpty ? .idle : .laugh)
-        PromptPaper(prompt: table.prompt, width: 172, height: 104, largest: 17).at(109, 193)
+        PromptPaper(prompt: table.prompt, width: 172, height: 104, largest: 17)
+            // Clear of the name plate of a single guest, who sits a little lower.
+            .at(109, table.seats.count == 2 ? 206 : 193)
         if let answer = table.answers.last {
             ForEach(Array(answer.cards.enumerated()), id: \.element.id) { index, card in
                 let spot = Self.spots(answer.cards.count)[index]
@@ -136,6 +138,9 @@ struct VoteScreen: View {
 
     private var isPickingSaboteur: Bool { view.myFunniestVote != nil }
     private var isDone: Bool { view.mySaboteurVote != nil }
+    /// Two or three answers have room for bigger words.
+    private var isRoomy: Bool { view.answers.count <= 3 }
+    private var words: CGFloat { isRoomy ? 21 : 17 }
 
     var body: some View {
         let isNight = isPickingSaboteur, listTop: CGFloat = isNight ? 203 : 184
@@ -152,11 +157,12 @@ struct VoteScreen: View {
         }
         .at(20, isNight ? 127 : 130, width: 350, alignment: .top)
         ScrollView {
-            VStack(spacing: 6) {
+            VStack(spacing: isRoomy ? 22 : 6) {
                 ForEach(view.answers) { answer in row(answer, isNight: isNight) }
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 9)
+            .frame(minHeight: isRoomy ? stageHeight - 146 - listTop : nil)
         }
         .scrollBounceBehavior(.basedOnSize)
         .mask {
@@ -212,13 +218,13 @@ struct VoteScreen: View {
                     .frame(width: 34)
                 VStack(alignment: .leading, spacing: isMine ? 0 : 3) {
                     ForEach(answer.cards) { card in
-                        if isMine { plain(card) } else { Slip(card: card) }
+                        if isMine { plain(card) } else { Slip(card: card, largest: words) }
                     }
                 }
                 Spacer(minLength: 0)
             }
             .padding(.leading, 2)
-            .padding(.vertical, isNight ? 3 : 4)
+            .padding(.vertical, (isNight ? 3 : 4) + (isRoomy ? 8 : 0))
             .frame(minHeight: 50)
             .background {
                 if isMine {
@@ -258,7 +264,7 @@ struct VoteScreen: View {
 
     /// A card of the player's own answer, which is out of play.
     private func plain(_ card: Card) -> some View {
-        let words = TextFit.slip(card.text, largest: 17, width: 206)
+        let words = TextFit.slip(card.text, largest: words, width: isRoomy ? 230 : 206)
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             TypeIcon(type: card.type, size: 16, color: card.type.fill).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
             Lines(lines: words.lines, size: words.size, lineHeight: 1.12, alignment: .leading)

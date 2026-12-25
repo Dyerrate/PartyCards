@@ -36,36 +36,30 @@ struct StoppedScreen: View {
                 foot: "Nothing to do. Compose yourself.", titleSize: 38)
                 .at(20, stageHeight - 262, width: 350)
         } else {
-            TooFewScreen(model: model, table: table, me: me, stageHeight: stageHeight)
+            TooFewScreen(model: model, stageHeight: stageHeight)
         }
     }
 }
 
+/// Everyone else has left. The game waits in case they come back.
 private struct TooFewScreen: View {
     let model: GameModel
-    let table: PublicTable
-    let me: PlayerID?
     let stageHeight: CGFloat
-    @Environment(\.seatLooks) private var looks
+
+    private static let frames: [(x: CGFloat, y: CGFloat)] = [
+        (62, 418), (48, 298), (96, 176), (195, 142), (294, 176), (342, 298), (328, 418),
+    ]
 
     var body: some View {
-        let others = table.others(than: me), places = Seating.round(max(5, others.count)).places
         Picture("part-coffin-plain-long", 0, 143, 390, 740)
-        ForEach(Array(others.enumerated()), id: \.element.id) { index, seat in
-            let spot = places[index]
-            if looks.presence(of: seat.id) == .here {
-                Figure(face: looks.face(of: seat.id), width: 80, isFlipped: spot.x > 195).at(spot.x - 40, spot.y - 50)
-                NamePlate(name: seat.player.name, maximumWidth: 88).at(spot.x - 60, spot.y + 28, width: 120, alignment: .top)
-            } else {
-                Portrait(face: nil, width: 68).at(spot.x - 34, spot.y - 50)
-            }
-        }
+        ForEach(Self.frames, id: \.x) { Portrait(face: nil, width: 74).at($0.x - 37, $0.y - 58) }
         Prop("casserole", 122, 250, 150)
-        NoticeCard(title: "You need four to play.", text: "Who else can you ruin?", titleSize: 36, textSize: 19)
+        NoticeCard(
+            title: "Everyone’s gone.", text: "You need at least two people to play. Who else can you ruin?", titleSize: 32, textSize: 19)
             .at(20, stageHeight - 346, width: 350)
         VStack(spacing: 12) {
-            Button("Add bots") { model.backToLobby(addingBots: true) }.buttonStyle(PlateButton())
-            Button("Back to the lobby") { model.backToLobby() }.buttonStyle(PlateButton(metal: .paper))
+            Button("Invite someone") { model.backToLobby() }.buttonStyle(PlateButton())
+            Button("Leave the game") { model.quit() }.buttonStyle(PlateButton(metal: .paper))
         }
         .at(20, stageHeight - 154, width: 350)
     }
@@ -115,9 +109,10 @@ struct LeaveScreen: View {
         LidTop(top: 432)
         NoticeCard(
             title: "Leaving so soon?",
-            text: model.isShared
-                ? "The game goes on without you. Come back and you’re in next round."
-                : "The bots will cope. This game won’t be saved.",
+            // With two people there is no game to go on.
+            text: (model.table?.seats.count ?? 0) == 2
+                ? "It takes two, so the game stops without you."
+                : "The game goes on without you. Come back and you’re in next round.",
             foot: "At least put the sandwiches back.")
             .at(20, 470, width: 350)
         VStack(spacing: 12) {

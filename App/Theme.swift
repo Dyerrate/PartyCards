@@ -36,6 +36,9 @@ enum Palette {
     /// Rare: the ring round a pick, and the line under a lifted censor bar.
     static let lip = Color(hex: 0xFF6F86)
     static let gain = Color(hex: 0x7A2313)
+    /// A zero, and a wrong guess.
+    static let nothing = Color(hex: 0x6A5344)
+    static let ledgerLine = Color(hex: 0xE6D3A8)
     /// Every shadow is one hard, flat shape. Never blurred.
     static let shadow = ink.opacity(0.32)
 }
@@ -145,11 +148,6 @@ struct SeatLooks: Equatable {
     private var presence: [PlayerID: Person.Presence] = [:]
 
     init() {}
-
-    /// A one-phone game gives faces out in seat order, starting with the player's own.
-    init(seats: [PublicTable.Seat], mine: Face) {
-        for (seat, face) in zip(seats, [mine] + Face.allCases.filter { $0 != mine }) { faces[seat.id] = face }
-    }
 
     init(people: [Person]) {
         for person in people {

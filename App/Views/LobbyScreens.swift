@@ -11,10 +11,10 @@ struct ProfileScreen: View {
     @State private var face = Face.toad
     @FocusState private var isTyping: Bool
 
-    /// Faces other people have. Bots give theirs up.
+    /// Faces other people have.
     private var taken: [Face: String] {
         var taken: [Face: String] = [:]
-        for person in model.people where person.id != model.playerID && !person.isSimulated {
+        for person in model.people where person.id != model.playerID {
             if let face = Face(rawValue: person.face) { taken[face] = person.name }
         }
         return taken
@@ -157,6 +157,7 @@ private struct PlaceCard: View {
 struct LobbyScreen: View {
     let model: GameModel
     @State private var isEditingProfile = false
+    @State private var showsGuide = false
 
     /// Free places, in the order they fill up. The middle of each chest, 0.2 heads above the plate.
     private static let places: [CGPoint] = [
@@ -167,29 +168,46 @@ struct LobbyScreen: View {
     private var me: Person? { model.people.first { $0.id == model.playerID && $0.place == .seated } }
     private var others: [Person] { model.people.filter { $0.place == .seated && $0.id != model.playerID } }
 
+    /// The host's own table, before anyone has come.
+    private var isAlone: Bool { model.lobby?.isHost == true && others.isEmpty }
+
     private var hint: String {
         guard let lobby = model.lobby else { return "Finding the table." }
         if model.people.contains(where: { $0.id == model.playerID && $0.place == .tableFull }) {
             return "Table’s full. Enjoy the show."
         }
-        if !lobby.isHost { return "You’re at \(lobby.hostName)’s table." }
-        return model.connection == .nearby
-            ? "Friends in the room can tap Join nearby." : "Everyone on the call can open the app and join."
+        if isAlone {
+            return model.connection == .nearby ? "Your table is open. Ask them to do this." : "Everyone on the call has an invite."
+        }
+        let count = others.count + 1, room = lobby.capacity - count
+        return "\(count.inWords.capitalized) of you. " + (room > 0 ? "Room for \(room.inWords) more." : "Nobody else fits.")
     }
 
     var body: some View {
         Stage { height in
             Shade(height: 190)
-            Picture("part-coffin-lobby", 87, 240, 224, 430)
+            if !isAlone { Picture("part-coffin-lobby", 87, 240, 224, 430) }
             WordButton("Leave") { model.quit() }.at(20, 50)
+            HStack {
+                Spacer()
+                WordButton("How to play") { showsGuide = true }
+            }
+            .at(20, 50, width: 350)
             VStack(spacing: 3) {
-                Text("Pull up a chair").font(Fonts.display(38)).accessibilityAddTraits(.isHeader)
+                Text(isAlone ? "Get your friends in" : "Pull up a chair")
+                    .display(isAlone ? 36 : 38, minimum: 28)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
                 Text(hint).bodyText()
             }
             .at(20, 88, width: 350, alignment: .top)
-            if let lobby = model.lobby {
+            if isAlone, let lobby = model.lobby {
+                LonelyHost(face: me.flatMap { Face(rawValue: $0.face) } ?? .toad)
+                StepsCard(invitingOver: model.connection, hostName: lobby.hostName).at(20, 352, width: 350)
+                foot(lobby).at(20, height - 122, width: 350, alignment: .top)
+            } else if let lobby = model.lobby {
                 chairs(lobby)
-                if lobby.isHost, lobby.mostBots > 0 { bots(lobby).at(124, 378, width: 142) } else { pile }
+                pile
                 foot(lobby).at(20, height - 122, width: 350, alignment: .top)
             }
             if let visitor = model.visitor {
@@ -201,6 +219,8 @@ struct LobbyScreen: View {
             }
         }
         .background { Room() }
+        .animation(.easeInOut(duration: 0.3), value: isAlone)
+        .fullScreenCover(isPresented: $showsGuide) { HowToPlayScreen() }
         .fullScreenCover(isPresented: $isEditingProfile) {
             ProfileScreen(model: model, onBack: { isEditingProfile = false }) { isEditingProfile = false }
         }
@@ -214,7 +234,7 @@ struct LobbyScreen: View {
         ForEach(others.count..<max(others.count, lobby.capacity - 1), id: \.self) { index in
             let spot = Self.places[index]
             ZStack(alignment: .topLeading) {
-                Picture("part-chair", spot.x - 28, spot.y - 71, 56, 92)
+                Chair(size: 86).at(spot.x - 43, spot.y - 74)
                 PlaceCard(text: "Free", isPaper: true).at(spot.x - 50, spot.y - 4)
             }
             .accessibilityElement(children: .ignore)
@@ -241,18 +261,14 @@ struct LobbyScreen: View {
     private func seat(_ person: Person, _ spot: CGPoint) -> some View {
         let isRight = spot.x > 195, left = spot.x - 48, top = spot.y - 86, isHere = person.presence == .here
         return ZStack(alignment: .topLeading) {
-            // The wind-up key gives a bot away.
-            if person.isSimulated {
-                Picture("part-bot-key", isRight ? left + 51 : left - 13, top + 38, 58, 38, isFlipped: !isRight)
-            }
             Figure(face: Face(rawValue: person.face) ?? .toad, width: 96, isFlipped: isRight)
                 .opacity(isHere ? 1 : 0.4)
                 .at(left, top)
-            PlaceCard(text: isHere ? person.name : "Back soon", isReady: isHere && !person.isSimulated).at(spot.x - 50, spot.y - 4)
+            PlaceCard(text: isHere ? person.name : "Back soon", isReady: isHere).at(spot.x - 50, spot.y - 4)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(person.name)
-        .accessibilityValue(person.isSimulated ? "Just a bot" : (isHere ? "Ready" : "Back soon"))
+        .accessibilityValue(isHere ? "Ready" : "Back soon")
     }
 
     private var pile: some View {
@@ -261,27 +277,15 @@ struct LobbyScreen: View {
         }
     }
 
-    private func bots(_ lobby: GameModel.Lobby) -> some View {
-        Paper(margin: 4, line: 2, drop: 7) {
-            VStack(spacing: 7) {
-                Lines(lines: ["Fill empty", "seats"], size: 18)
-                CountStepper(count: lobby.bots, range: 0...lobby.mostBots, unit: "bot") { model.setBots($0) }
-                Text("Bots leave when friends turn up.").font(Fonts.interface(13, weight: 600)).foregroundStyle(Palette.mutedInk)
-            }
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 8)
-        }
-    }
-
     // MARK: Starting
 
     private func foot(_ lobby: GameModel.Lobby) -> some View {
-        VStack(spacing: 8) {
-            if lobby.isHost, lobby.canStart {
+        let isDealing = lobby.isHost && lobby.canStart, hasRoom = others.count + 1 < lobby.capacity
+        return VStack(spacing: 8) {
+            if isDealing {
                 Button("Deal the cards") { model.dealCards() }.buttonStyle(PlateButton(height: 60))
             } else {
-                Text(lobby.isHost ? "You need four to play" : "Waiting for \(lobby.hostName) to deal")
+                Text(lobby.isHost ? "Waiting for friends" : "Waiting for \(lobby.hostName) to deal")
                     .display(20, minimum: 14)
                     .lineLimit(1)
                     .padding(.horizontal, 10)
@@ -289,47 +293,9 @@ struct LobbyScreen: View {
                     .frame(height: 56)
                     .background(Color(hex: 0x16302A), in: RoundedRectangle(cornerRadius: 9))
             }
-            Text("Six rounds. The last one counts double.").bodyText(14)
+            Text(isAlone ? "Nothing starts until you deal."
+                 : (isDealing && hasRoom ? "Or wait for more friends. Nobody can join mid-round." : "Six rounds. The last one counts double."))
+                .bodyText(14)
         }
-    }
-}
-
-/// Fewer, how many, more. A button that can't do anything lies flat.
-struct CountStepper: View {
-    let count: Int
-    let range: ClosedRange<Int>
-    let unit: String
-    let onChange: (Int) -> Void
-
-    var body: some View {
-        HStack {
-            step("minus", "One \(unit) fewer", count - 1)
-            Spacer(minLength: 0)
-            Text("\(count)").font(Fonts.display(28)).accessibilityLabel("\(count) \(unit)s")
-            Spacer(minLength: 0)
-            step("plus", "One more \(unit)", count + 1)
-        }
-    }
-
-    private func step(_ symbol: String, _ label: String, _ next: Int) -> some View {
-        let isLive = range.contains(next), shape = RoundedRectangle(cornerRadius: 9)
-        return Button { onChange(next) } label: {
-            Image(systemName: symbol)
-                .font(.system(size: 20, weight: .black))
-                .foregroundStyle(isLive ? Palette.ink : Color(hex: 0xD0A768))
-                .frame(width: 44, height: 44)
-                .background {
-                    if isLive {
-                        shape.fill(Palette.brassLo).offset(y: 4)
-                        shape.fill(LinearGradient(colors: [Color(hex: 0xF8CB66), Palette.brass], startPoint: .top, endPoint: .bottom))
-                    } else {
-                        shape.fill(Color(hex: 0xF1DBB1)).offset(y: 4)
-                    }
-                }
-                .padding(.bottom, 4)
-        }
-        .buttonStyle(.plain)
-        .disabled(!isLive)
-        .accessibilityLabel(label)
     }
 }

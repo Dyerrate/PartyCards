@@ -9,13 +9,22 @@ struct GameScreen: View {
     let hand: PlayerView?
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var isLeaving = false
+    /// The round whose points this player has turned to.
+    @State private var pointsRound: Int?
 
     private var isLandscape: Bool {
         table.phase == .build && hand != nil && !isStopped && !isLeaving && verticalSizeClass == .compact
     }
 
+    private var isDeserted: Bool { model.notice == .needPlayers && !model.isWaitingForDealer }
+
     /// Something is holding the game up, so its own screen is put aside.
     private var isStopped: Bool { model.isWaitingForDealer || model.notice != nil }
+
+    /// The unmask turns over to the points after five seconds, or as soon as the player taps.
+    private var showsPoints: Bool {
+        table.phase == .unmask && (pointsRound == table.round || (model.secondsLeft ?? .max) <= model.secondsTotal - 5)
+    }
 
     /// The candles go out for anything about the saboteur.
     private var isNight: Bool {
@@ -45,7 +54,7 @@ struct GameScreen: View {
                         } else {
                             phaseContent(height)
                         }
-                        if table.phase != .finished || isStopped { header(width: 350).at(20, 56) }
+                        if isStopped ? !isDeserted : table.phase != .finished { header(width: 350).at(20, 56) }
                         if let visitor = model.visitor {
                             VisitorCard(visitor: visitor, stageHeight: height) { model.answerVisitor(letIn: $0) }
                         }
@@ -63,14 +72,20 @@ struct GameScreen: View {
             AppDelegate.allowLandscape(allow)
         }
         .onDisappear { AppDelegate.allowLandscape(false) }
-        .onChange(of: isLeaving) { _, isLeaving in model.pauseSoloGame(isLeaving) }
     }
 
     @ViewBuilder private func phaseContent(_ height: CGFloat) -> some View {
         let me = hand?.me
         switch table.phase {
         case .reveal: RevealScreen(table: table, me: me, stageHeight: height)
-        case .unmask: UnmaskScreen(model: model, table: table, me: me, stageHeight: height)
+        case .unmask:
+            Group {
+                if showsPoints {
+                    PointsScreen(table: table, hand: hand, stageHeight: height)
+                } else {
+                    UnmaskScreen(table: table, me: me, stageHeight: height) { pointsRound = table.round }
+                }
+            }
                 .id(table.round)
                 // Its layers would fade one by one, with the coffin over the name plate.
                 .transition(.asymmetric(insertion: .opacity, removal: .identity))
@@ -98,7 +113,7 @@ struct GameScreen: View {
         case .build: "Build"
         case .reveal: "Reveal"
         case .vote: "Vote"
-        case .unmask: "Unmask"
+        case .unmask: showsPoints ? "Points" : "Unmask"
         case .finished: ""
         }
     }
@@ -239,22 +254,24 @@ struct PromptScreen: View {
     let stageHeight: CGFloat
 
     private var isLast: Bool { view.round == view.rounds }
+    /// A single guest sits at the head, a little larger, so the wreath hangs lower.
+    private var down: CGFloat { view.seats.count == 2 ? 12 : 0 }
 
     var body: some View {
         TableScene(table: view.table, me: view.me, mood: isLast ? .shock : .idle, hasNamePlate: !isLast)
         if isLast {
-            PromptPaper(prompt: view.prompt, width: 346, height: 116, largest: 26).at(22, 396)
+            PromptPaper(prompt: view.prompt, width: 346, height: 116, largest: 26).at(22, 396 + down)
             // The wreath has a solid middle, so the number goes on top of it.
-            Picture("wreath-back", 91, 188, 208, 205)
+            Picture("wreath-back", 91, 188 + down, 208, 205)
             Text("x\(view.pointsMultiplier)")
                 .font(Fonts.display(68))
                 .foregroundStyle(Palette.brassHi)
-                .at(94, 188 + 51, width: 204, height: 70, alignment: .center)
-            Picture("wreath-front", 91, 188, 208, 205)
+                .at(94, 188 + 51 + down, width: 204, height: 70, alignment: .center)
+            Picture("wreath-front", 91, 188 + down, 208, 205)
             Text("It all counts double")
                 .font(Fonts.display(15))
                 .foregroundStyle(Palette.ink)
-                .at(91, 188 + 167, width: 208, height: 20, alignment: .center)
+                .at(91, 188 + 167 + down, width: 208, height: 20, alignment: .center)
         } else {
             PromptPaper(prompt: view.prompt, width: 346, height: 150, largest: 32, smallest: 18, hasHeading: true)
                 .rotationEffect(.degrees(-1.2))

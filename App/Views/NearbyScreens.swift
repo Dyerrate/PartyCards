@@ -5,7 +5,7 @@ extension Visitor {
     var picture: Face { Face(rawValue: face) ?? .toad }
 }
 
-/// Everything between tapping "Join nearby" or "Host nearby" and sitting at the table.
+/// Everything between choosing to play in the same room and sitting at the table.
 struct NearbyFlow: View {
     let model: GameModel
     let step: NearbyModel.Step
@@ -19,11 +19,11 @@ struct NearbyFlow: View {
         case .asking(let isHosting):
             NearbyAskScreen(isHosting: isHosting, onBack: nearby.stop) { nearby.open(isHosting: isHosting) }
         case .denied:
-            NearbyDeniedScreen(onBack: nearby.stop)
+            NearbyDeniedScreen(onBack: nearby.stop, onFaceTime: model.gatherOnFaceTime)
         case .finding:
             NearbyFindScreen(
                 tables: nearby.tables, hasLookedAWhile: nearby.hasLookedAWhile, onBack: nearby.stop,
-                onHost: { nearby.begin(isHosting: true) }, onJoin: nearby.join)
+                onHost: model.gather, onJoin: nearby.join)
         case .knocking(let host, let knock):
             NearbyKnockScreen(host: host, knock: knock, onLeave: nearby.stopKnocking)
         }
@@ -58,6 +58,7 @@ struct NearbyAskScreen: View {
 
 struct NearbyDeniedScreen: View {
     let onBack: () -> Void
+    let onFaceTime: () -> Void
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -75,7 +76,7 @@ struct NearbyDeniedScreen: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
                 .buttonStyle(PlateButton())
-                PlayTogetherButton(metal: .paper, height: 46)
+                Button("Play over FaceTime", action: onFaceTime).buttonStyle(PlateButton(metal: .paper, height: 46))
             }
             .at(20, height - 148, width: 350)
         }
@@ -97,9 +98,9 @@ struct NearbyFindScreen: View {
 
     private var line: String {
         switch tables.count {
-        case 0: "Looking for tables in the room"
-        case 1: "One table in the room."
-        default: "\(tables.count) tables in the room. Pick yours."
+        case 0: "Looking for games in this room"
+        case 1: "One game in this room."
+        default: "\(tables.count.inWords.capitalized) games in this room. Whose are you in?"
         }
     }
 
@@ -108,7 +109,7 @@ struct NearbyFindScreen: View {
             Shade(height: 190)
             WordButton("Back", action: onBack).at(20, 50)
             VStack(spacing: 4) {
-                Text("Wakes nearby").font(Fonts.display(38)).accessibilityAddTraits(.isHeader)
+                Text("Pick a table").font(Fonts.display(38)).accessibilityAddTraits(.isHeader)
                 Text(line).bodyText()
             }
             .at(20, 92, width: 350, alignment: .top)
@@ -124,7 +125,7 @@ struct NearbyFindScreen: View {
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .at(0, 184, width: 390, height: tables.count > 2 ? height - 330 : 250)
-                Text("Not here? Ask the host to tap\n**Host nearby** and stay in the same room.")
+                Text("Not here? Ask them to tap **Start a game**.\nOn FaceTime? Tap the invite on the call instead.")
                     .bodyText()
                     .multilineTextAlignment(.center)
                     .at(20, height - 128, width: 350, alignment: .top)
@@ -133,15 +134,19 @@ struct NearbyFindScreen: View {
                 LidTop(top: 400)
                 if hasLookedAWhile {
                     NoticeCard(
-                        title: "Nobody’s died nearby",
-                        text: "Check your friend tapped Host nearby. Both phones need Wi\u{2011}Fi switched on, but no internet.",
+                        title: "No games here yet",
+                        text: "Check your friend tapped Start a game, then In this room. Both phones need Wi\u{2011}Fi switched on, but no internet.",
                         foot: "Still looking", titleSize: 30)
                         .at(20, 440, width: 350)
-                    Button("Host nearby", action: onHost)
+                    Button("Start a game", action: onHost)
                         .buttonStyle(PlateButton(metal: .paper))
                         .at(20, height - 120, width: 350)
                 } else {
-                    ProgressView().tint(Palette.brassHi).controlSize(.large).at(20, 520, width: 350, alignment: .top)
+                    ProgressView().tint(Palette.brassHi).controlSize(.large).at(20, 480, width: 350, alignment: .top)
+                    Text("On FaceTime? Tap the invite on the call instead.")
+                        .bodyText()
+                        .multilineTextAlignment(.center)
+                        .at(20, height - 128, width: 350, alignment: .top)
                 }
             }
         }
@@ -157,7 +162,7 @@ struct NearbyFindScreen: View {
                     Portrait(face: sign.host.picture, width: 62).opacity(isFull ? 0.6 : 1)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("\(sign.host.name)’s table").display(21, minimum: 13).lineLimit(1)
-                        Text(isFull ? "No chairs left" : "\(sign.phones) in so far")
+                        Text(isFull ? "No chairs left" : "\(sign.phones) in, room for \(8 - sign.phones)")
                             .bodyText(15)
                             .foregroundStyle(Palette.mutedInk)
                     }

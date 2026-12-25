@@ -7,14 +7,22 @@ enum Seating {
     /// The width of each figure, and points on the coffin's rim.
     static func round(_ count: Int) -> (size: CGFloat, places: [CGPoint]) {
         let spots: [(CGFloat, CGFloat)] = switch count {
-        case ...3: [(50, 232), (195, 156), (340, 232)]
+        case ...1: [(195, 164)]
+        case 2: [(47, 226), (343, 226)]
+        case 3: [(50, 232), (195, 156), (340, 232)]
         case 4: [(50, 232), (127, 157), (263, 157), (340, 232)]
         case 5: [(45, 249), (105, 157), (195, 156), (285, 157), (345, 249)]
         case 6: [(43, 258), (43, 174), (131, 151), (259, 151), (347, 174), (347, 258)]
         case 7: [(43, 258), (43, 174), (115, 151), (195, 150), (275, 151), (347, 174), (347, 258)]
         default: [(43, 258), (43, 174), (105, 151), (165, 150), (225, 150), (285, 151), (347, 174), (347, 258)]
         }
-        return (count > 5 ? 52 : 60, spots.map { CGPoint(x: $0.0, y: $0.1) })
+        let size: CGFloat = switch count {
+        case ...1: 76
+        case 2: 68
+        case 3...5: 60
+        default: 52
+        }
+        return (size, spots.map { CGPoint(x: $0.0, y: $0.1) })
     }
 
     /// Round the smaller coffin that watchers see.
@@ -23,7 +31,8 @@ enum Seating {
             let spots: [(CGFloat, CGFloat)] = [(68, 353), (50, 250), (140, 156), (250, 156), (340, 250), (322, 353)]
             // With fewer people, the places nearest the foot stay empty.
             let used = switch count {
-            case ...4: Array(spots[1...4])
+            case ...2: Array(spots[2...3])
+            case 3...4: Array(spots[1...4])
             case 5: Array(spots[0...4])
             default: spots
             }
@@ -38,7 +47,9 @@ enum Seating {
     /// Along the far edge when the coffin lies on its side.
     static func landscape(_ count: Int) -> (size: CGFloat, places: [CGPoint]) {
         let spots: [(CGFloat, CGFloat)] = switch count {
-        case ...3: [(192, 101), (426, 104), (640, 125)]
+        case ...1: [(426, 104)]
+        case 2: [(292, 91), (560, 117)]
+        case 3: [(192, 101), (426, 104), (640, 125)]
         case 4: [(134, 116), (330, 95), (522, 114), (694, 130)]
         case 5: [(118, 119), (292, 91), (426, 104), (560, 117), (694, 130)]
         case 6: [(108, 122), (232, 109), (356, 97), (480, 109), (604, 121), (722, 133)]

@@ -47,6 +47,8 @@ struct RootView: View {
             } else {
                 if let step = model.nearby.step {
                     NearbyFlow(model: model, step: step)
+                } else if let step = model.gathering {
+                    GatheringFlow(model: model, step: step)
                 } else {
                     HomeScreen(model: model)
                 }

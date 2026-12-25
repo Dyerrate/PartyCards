@@ -1,8 +1,8 @@
 #if DEBUG
 import GameRules
-import LocalPlay
 import NearbyPlay
 import SharedPlay
+import StandIns
 import SwiftUI
 
 // Every screen in every state, with the same made-up people and cards each time. For checking
@@ -22,10 +22,7 @@ private struct Rehearsal {
     private var actors: [SimulatedPlayer]
     private var random: RandomSource
 
-    /// Eight players need the bigger placeholder deck.
-    @MainActor private static let decks: [String: Deck] = Dictionary(uniqueKeysWithValues: ["deck", "placeholder-deck"].map {
-        ($0, try! Deck.load(from: Bundle.main.url(forResource: $0, withExtension: "json")!))
-    })
+    @MainActor private static let deck = try! Deck.load(from: Bundle.main.url(forResource: "deck", withExtension: "json")!)
 
     @MainActor init(players: Int = 6, saboteur: PlayerID = "priya", seed: UInt64 = 7, round: Int = 1) {
         let people = Self.cast.prefix(players).map { Player(id: $0.name.lowercased(), name: $0.name) }
@@ -35,7 +32,7 @@ private struct Rehearsal {
         let saved = SavedGame(
             scores: round == 1 ? [:] : Dictionary(uniqueKeysWithValues: zip(people.map(\.id), before)), nextRound: round)
         engine = try! GameEngine(
-            players: people, deck: Self.decks[players > 7 ? "placeholder-deck" : "deck"]!, rules: rules, clock: clock,
+            players: people, deck: Self.deck, rules: rules, clock: clock,
             random: SeededRandom(seed: seed), resuming: saved)
         actors = people.map { SimulatedPlayer(id: $0.id) }
         random = RandomSource(SeededRandom(seed: seed + 100))
@@ -78,25 +75,28 @@ private struct Rehearsal {
         return make(1)
     }
 
-    static func people(_ count: Int, bots: Int = 0, away: [PlayerID: Person.Presence] = [:]) -> [Person] {
-        cast.prefix(count).enumerated().map { index, member in
-            let isBot = index >= count - bots, id = member.name.lowercased()
-            return person(
-                id: id, name: isBot ? "Bot \(member.face.rawValue.capitalized)" : member.name, face: member.face,
-                isBot: isBot, presence: away[id] ?? .here)
+    /// The same moment, some seconds later.
+    func later(_ seconds: TimeInterval) -> Rehearsal {
+        clock.advance(by: seconds)
+        return self
+    }
+
+    static func people(_ count: Int, away: [PlayerID: Person.Presence] = [:]) -> [Person] {
+        cast.prefix(count).map { member in
+            let id = member.name.lowercased()
+            return person(id: id, name: member.name, face: member.face, presence: away[id] ?? .here)
         }
     }
 
     static func person(
-        id: PlayerID, name: String, face: Face, isBot: Bool = false, presence: Person.Presence = .here,
-        place: Person.Place = .seated
+        id: PlayerID, name: String, face: Face, presence: Person.Presence = .here, place: Person.Place = .seated
     ) -> Person {
-        Person(id: id, name: name, face: face.rawValue, isSimulated: isBot, presence: presence, place: place)
+        Person(id: id, name: name, face: face.rawValue, presence: presence, place: place)
     }
 }
 
 @MainActor
-private enum Gallery {
+enum Gallery {
     static let screens: [(name: String, view: () -> AnyView)] = arriving + rounds + interruptions + nearby
     static var names: [String] { screens.map(\.name) }
 
@@ -126,14 +126,19 @@ private enum Gallery {
     private static func lobby(_ change: (inout GameModel.Pose) -> Void) -> some View {
         var pose = GameModel.Pose(
             people: Rehearsal.people(5),
-            lobby: .init(isHost: true, hostName: "Sam", canStart: true, capacity: 8, bots: 0, mostBots: 3),
+            lobby: .init(isHost: true, hostName: "Sam", canStart: true, capacity: 8),
             connection: .nearby)
         change(&pose)
         return Posed(model: model(pose)) { LobbyScreen(model: $0) }
     }
 
+    private static func alone(_ pose: inout GameModel.Pose) {
+        pose.people = Rehearsal.people(1)
+        pose.lobby = .init(isHost: true, hostName: "Sam", canStart: false, capacity: 8)
+    }
+
     private static func building(players: Int = 6, saboteur: PlayerID = "priya") -> Rehearsal {
-        Rehearsal(players: players, saboteur: saboteur).played(to: .build) { $0.seats.count(where: \.isReady) == 2 }
+        Rehearsal(players: players, saboteur: saboteur).played(to: .build) { $0.seats.count(where: \.isReady) == min(2, players - 2) }
     }
 
     /// Cards that read as a sentence, with the planted one first if there is one.
@@ -148,19 +153,27 @@ private enum Gallery {
 
     private static func revealing(_ count: Int, players: Int = 6) -> Rehearsal {
         Rehearsal.first(where: { $0.table.answers.last?.cards.count == count }) {
-            Rehearsal(players: players, seed: $0).played(to: .reveal) { $0.answers.count >= 2 }
+            Rehearsal(players: players, seed: $0).played(to: .reveal) { $0.answers.count >= 2 || $0.answers.count == $0.answerCount }
         }
     }
 
-    private static func unmasking(escaped: Bool, players: Int = 6, saboteur: PlayerID = "priya") -> Rehearsal {
+    private static func unmasking(escaped: Bool, players: Int = 6, saboteur: PlayerID = "priya", round: Int = 3) -> Rehearsal {
         Rehearsal.first(where: { $0.table.result?.saboteurEscaped == escaped }) {
-            Rehearsal(players: players, saboteur: saboteur, seed: $0, round: 3).played(to: .unmask)
+            Rehearsal(players: players, saboteur: saboteur, seed: $0, round: round).played(to: .unmask)
         }
     }
 
-    private static func finishing(winners: Int, players: Int = 6) -> Rehearsal {
+    /// The points of a round that went a certain way for you.
+    private static func scoring(where isWanted: (PointsEarned) -> Bool) -> Rehearsal {
+        Rehearsal.first(where: { $0.table.result?.points[Rehearsal.me].map(isWanted) ?? false }) {
+            Rehearsal(seed: $0, round: 3).played(to: .unmask)
+        }
+        .later(6)
+    }
+
+    private static func finishing(winners: Int, players: Int = 6, saboteur: PlayerID = "priya") -> Rehearsal {
         Rehearsal.first(where: { $0.table.winners.count == winners }) {
-            Rehearsal(players: players, seed: $0, round: 6).played(to: .finished)
+            Rehearsal(players: players, saboteur: saboteur, seed: $0, round: 6).played(to: .finished)
         }
     }
 
@@ -172,34 +185,45 @@ private enum Gallery {
         screen("name-and-face-taken") {
             Posed(model: model(.init(people: Rehearsal.people(4)))) { ProfileScreen(model: $0, onBack: {}) {} }
         },
-        screen("lobby-facetime-host") {
+        screen("where-is-everyone") { WhereScreen(onBack: {}, onRoom: {}, onFaceTime: {}) },
+        screen("no-call-yet") { CallNotice(isOnCall: false, onBack: {}, onRoom: {}) },
+        screen("already-on-a-call") { CallNotice(isOnCall: true, onBack: {}, onRoom: {}) },
+        screen("invite-nearby") { lobby { alone(&$0) } },
+        screen("invite-facetime") {
+            lobby {
+                alone(&$0)
+                $0.connection = .faceTime
+            }
+        },
+        screen("invite-someone-wants-in") {
+            lobby {
+                alone(&$0)
+                $0.visitor = visit
+            }
+        },
+        screen("lobby-2-players") { lobby { $0.people = Rehearsal.people(2) } },
+        screen("lobby-3-players") { lobby { $0.people = Rehearsal.people(3) } },
+        screen("lobby-5-players") { lobby { _ in } },
+        screen("lobby-8-players") {
             lobby {
                 $0.people = Rehearsal.people(8)
                 $0.connection = .faceTime
-                $0.lobby = .init(isHost: true, hostName: "Sam", canStart: true, capacity: 8, bots: 0, mostBots: 0)
             }
         },
-        screen("lobby-nearby-host") { lobby { _ in } },
-        screen("lobby-two-phones-two-bots") {
-            lobby {
-                $0.people = Rehearsal.people(4, bots: 2)
-                $0.lobby = .init(isHost: true, hostName: "Sam", canStart: true, capacity: 7, bots: 2, mostBots: 5)
-            }
-        },
-        screen("lobby-too-few") {
+        screen("lobby-guest") { lobby { $0.lobby = .init(isHost: false, hostName: "Priya", canStart: true, capacity: 8) } },
+        screen("lobby-guest-2-players") {
             lobby {
                 $0.people = Rehearsal.people(2)
-                $0.lobby = .init(isHost: true, hostName: "Sam", canStart: false, capacity: 7, bots: 0, mostBots: 5)
+                $0.lobby = .init(isHost: false, hostName: "Priya", canStart: true, capacity: 8)
             }
-        },
-        screen("lobby-guest") {
-            lobby { $0.lobby = .init(isHost: false, hostName: "Priya", canStart: true, capacity: 8, bots: 0, mostBots: 3) }
         },
         screen("lobby-someone-wants-in") { lobby { $0.visitor = visit } },
         screen("how-to-play-1") { HowToPlayScreen(step: 0) },
         screen("how-to-play-2") { HowToPlayScreen(step: 1) },
         screen("how-to-play-3") { HowToPlayScreen(step: 2) },
         screen("how-to-play-4") { HowToPlayScreen(step: 3) },
+        screen("how-to-play-5") { HowToPlayScreen(step: 4) },
+        screen("how-to-play-6") { HowToPlayScreen(step: 5) {} },
         screen("settings") { SettingsScreen() },
         screen("credits") { SettingsScreen(showsCredits: true) },
     ] }
@@ -208,6 +232,8 @@ private enum Gallery {
         screen("role-innocent") { game(Rehearsal()) },
         screen("role-saboteur") { game(Rehearsal(saboteur: "sam")) },
         screen("prompt") { game(Rehearsal().played(to: .prompt)) },
+        screen("prompt-2-players") { game(Rehearsal(players: 2).played(to: .prompt)) },
+        screen("prompt-last-round-2-players") { game(Rehearsal(players: 2, round: 6).played(to: .prompt)) },
         screen("prompt-last-round") { game(Rehearsal(round: 6).played(to: .prompt)) },
         screen("build-0-cards") { game(building()) },
         screen("build-1-card") { game(building().doing(placing(1))) },
@@ -217,6 +243,11 @@ private enum Gallery {
         screen("landscape-build-8-players") { Sideways { game(building(players: 8).doing(placing(3))) } },
         screen("landscape-build-played") { Sideways { game(building().doing(placing(1)).doing { _ in [.lockIn] }) } },
         screen("build-3-cards") { game(building().doing(placing(3))) },
+        screen("build-2-players") { game(building(players: 2).doing(placing(2))) },
+        screen("build-2-players-played") { game(building(players: 2).doing { placing(2)($0) + [.lockIn] }) },
+        screen("build-3-players") { game(building(players: 3).doing(placing(1))) },
+        screen("landscape-build-2-players") { Sideways { game(building(players: 2).doing(placing(2))) } },
+        screen("landscape-build-3-players") { Sideways { game(building(players: 3).doing(placing(2))) } },
         screen("build-4-players") { game(building(players: 4).doing(placing(2))) },
         screen("build-5-players") { game(building(players: 5).doing(placing(2))) },
         screen("build-7-players") { game(building(players: 7).doing(placing(1))) },
@@ -230,6 +261,12 @@ private enum Gallery {
         screen("reveal-2-cards") { game(revealing(2)) },
         screen("reveal-3-cards") { game(revealing(3)) },
         screen("reveal-3-cards-8-players") { game(revealing(3, players: 8)) },
+        screen("reveal-1-card-2-players") { game(revealing(1, players: 2)) },
+        screen("reveal-3-cards-2-players") { game(revealing(3, players: 2)) },
+        screen("reveal-3-cards-3-players") { game(revealing(3, players: 3)) },
+        screen("vote-funniest-2-players") { game(voting(players: 2)) },
+        screen("vote-saboteur-2-players") { game(voting(players: 2).doing(votingFunniest)) },
+        screen("vote-funniest-3-players") { game(voting(players: 3)) },
         screen("vote-funniest") { game(voting()) },
         screen("vote-funniest-8-players") { game(voting(players: 8)) },
         screen("vote-saboteur-as-innocent") { game(voting().doing(votingFunniest)) },
@@ -243,9 +280,28 @@ private enum Gallery {
         screen("unmask-escaped") { game(unmasking(escaped: true)) },
         screen("unmask-you-escaped") { game(unmasking(escaped: true, saboteur: "sam")) },
         screen("unmask-8-players") { game(unmasking(escaped: false, players: 8)) },
-        screen("unmask-solo-game") { game(unmasking(escaped: false)) { $0.connection = nil } },
+        screen("unmask-2-players") { game(unmasking(escaped: false, players: 2)) },
+        screen("unmask-2-players-you-were-it") { game(unmasking(escaped: false, players: 2, saboteur: "sam")) },
+        screen("unmask-3-players") { game(unmasking(escaped: true, players: 3)) },
+        screen("points-you-caught-them") { game(scoring { $0.spotting > 0 }) },
+        screen("points-you-guessed-wrong") { game(scoring { $0.spotting == 0 && $0.funny > 0 }) },
+        screen("points-nothing") { game(scoring { $0.total == 0 }) },
+        screen("points-you-escaped") { game(unmasking(escaped: true, saboteur: "sam").later(6)) },
+        screen("points-you-were-caught") { game(unmasking(escaped: false, saboteur: "sam").later(6)) },
+        screen("points-last-round") { game(unmasking(escaped: false, round: 6).later(6)) },
+        screen("points-2-players") { game(unmasking(escaped: false, players: 2).later(6)) },
+        screen("points-2-players-you-were-it") { game(unmasking(escaped: false, players: 2, saboteur: "sam").later(6)) },
+        screen("points-3-players") { game(unmasking(escaped: true, players: 3).later(6)) },
+        screen("points-8-players") { game(unmasking(escaped: false, players: 8).later(6)) },
+        screen("points-8-players-last-round-you-escaped") {
+            game(unmasking(escaped: true, players: 8, saboteur: "sam", round: 6).later(6))
+        },
+        screen("points-watching") { game(unmasking(escaped: false).later(6), isWatching: true) },
         screen("unmask-someone-wants-in") { game(unmasking(escaped: false)) { $0.visitor = visit } },
         screen("final") { game(finishing(winners: 1)) },
+        screen("final-2-players") { game(finishing(winners: 1, players: 2)) },
+        screen("final-3-players") { game(finishing(winners: 1, players: 3)) },
+        screen("final-tie-2-players") { game(finishing(winners: 2, players: 2, saboteur: "sam")) },
         screen("final-tie") { game(finishing(winners: 2)) },
         screen("final-8-players") { game(finishing(winners: 1, players: 8)) },
     ] }
@@ -261,13 +317,17 @@ private enum Gallery {
         },
         screen("host-reconnecting") { game(building()) { $0.isWaitingForDealer = true } },
         screen("misdeal") { game(Rehearsal()) { $0.notice = .misdeal } },
-        screen("too-few-players") {
-            game(building(players: 5), people: Rehearsal.people(5, away: ["marcus": .gone, "jonah": .gone])) { $0.notice = .needPlayers }
+        screen("everyone-gone") {
+            game(building(players: 2), people: Rehearsal.people(2, away: ["priya": .gone])) { $0.notice = .needPlayers }
         },
+        screen("2-players-one-dropped-out") {
+            game(building(players: 2).doing(placing(2)), people: Rehearsal.people(2, away: ["priya": .backSoon]))
+        },
+        screen("host-reconnecting-2-players") { game(building(players: 2)) { $0.isWaitingForDealer = true } },
         screen("watching-next-round") { watching(.nextRound, players: 6) },
         screen("watching-table-full") { watching(.tableFull, players: 8) },
-        screen("leaving") { leaving(.faceTime) },
-        screen("leaving-solo-game") { leaving(nil) },
+        screen("leaving") { leaving(players: 6) },
+        screen("leaving-2-players") { leaving(players: 2) },
     ] }
 
     private static var nearby: [(name: String, view: () -> AnyView)] {
@@ -281,7 +341,7 @@ private enum Gallery {
         return [
             screen("nearby-permission-join") { NearbyAskScreen(isHosting: false, onBack: {}) {} },
             screen("nearby-permission-host") { NearbyAskScreen(isHosting: true, onBack: {}) {} },
-            screen("nearby-permission-off") { NearbyDeniedScreen(onBack: {}) },
+            screen("nearby-permission-off") { NearbyDeniedScreen(onBack: {}, onFaceTime: {}) },
             screen("nearby-looking") { find([]) },
             screen("nearby-nothing-found") { find([], true) },
             screen("nearby-tables") {
@@ -299,7 +359,7 @@ private enum Gallery {
     private static let visit = GameModel.Visit(id: UUID(), visitor: Visitor(name: "Kit", face: "raccoon"), code: "4821")
 
     private static func voting(players: Int = 6, saboteur: PlayerID = "priya") -> Rehearsal {
-        Rehearsal(players: players, saboteur: saboteur).played(to: .vote) { $0.seats.count(where: \.isReady) == 2 }
+        Rehearsal(players: players, saboteur: saboteur).played(to: .vote) { $0.seats.count(where: \.isReady) == min(2, players - 1) }
     }
 
     private static func votingFunniest(_ view: PlayerView) -> [PlayerAction] {
@@ -313,11 +373,15 @@ private enum Gallery {
         }
     }
 
-    private static func leaving(_ connection: GameModel.Connection?) -> some View {
-        Posed(model: model(.init(people: Rehearsal.people(6), connection: connection))) { model in
+    private static func leaving(players: Int) -> some View {
+        let pose = GameModel.Pose(
+            table: building(players: players).table, people: Rehearsal.people(players), connection: .faceTime)
+        return Posed(model: model(pose)) { model in
             Stage { LeaveScreen(model: model, stageHeight: $0) {} }.background { Room() }
         }
     }
+
+    static func write(_ line: String) { FileHandle.standardOutput.write(Data((line + "\n").utf8)) }
 }
 
 /// Holds on to the made-up model while its screen is up.
@@ -341,7 +405,7 @@ struct GalleryScreen: View {
         }
         .environment(\.colorScheme, .light)
         .onAppear {
-            if name == "list" { Journal.write(Gallery.names.joined(separator: "\n") + "\nEND") }
+            if name == "list" { Gallery.write(Gallery.names.joined(separator: "\n") + "\nEND") }
             if view == nil { view = Gallery.screens.first { $0.name == name }?.view() }
         }
     }
@@ -374,54 +438,5 @@ struct GalleryList: View {
             List(Gallery.names, id: \.self) { name in Button(name) { open = name } }
         }
     }
-}
-
-// MARK: A game that plays itself
-
-/// Plays the person's own seat.
-struct StandIn {
-    private var player = SimulatedPlayer(id: LocalGame.human)
-    private var random: RandomSource
-    private var waiting: [PlayerAction] = []
-
-    init(seed: UInt64) { random = RandomSource(SeededRandom(seed: seed)) }
-
-    /// One action at a time, so each can be seen.
-    mutating func next(on view: PlayerView, now: TimeInterval) -> PlayerAction? {
-        waiting += player.act(on: view, now: now, random: &random)
-        return waiting.isEmpty ? nil : waiting.removeFirst()
-    }
-}
-
-/// Prints how a game went, for comparing with the rules.
-struct Journal {
-    private let start = Date.now
-    private var last = ""
-
-    mutating func note(_ table: PublicTable) {
-        let moment = "round \(table.round) \(table.phase.rawValue)"
-        guard moment != last else { return }
-        last = moment
-        Self.write(String(format: "%7.1f  %@", Date.now.timeIntervalSince(start), moment))
-        if table.phase == .prompt { Self.write("         prompt: \(table.prompt.text)") }
-        guard table.phase == .unmask, let result = table.result else { return }
-        for answer in table.answers {
-            let author = result.authors[answer.id].map(table.name) ?? "?"
-            Self.write(
-                "         answer \(answer.id + 1) by \(author): \(answer.cards.map(\.text).joined(separator: " + ")); "
-                    + "funniest votes \(result.funnyVotes[answer.id] ?? 0)")
-        }
-        Self.write(
-            "         saboteur \(table.name(result.saboteur)), planted \(result.plantedCard.text), "
-                + "caught by [\(result.spottedBy.map(table.name).joined(separator: ", "))], escaped \(result.saboteurEscaped)")
-        for seat in table.seats {
-            let points = result.points[seat.id] ?? PointsEarned()
-            Self.write(
-                "         \(seat.player.name): +\(points.total) (funny \(points.funny), spotting \(points.spotting), "
-                    + "escaping \(points.escaping)), total \(seat.score)")
-        }
-    }
-
-    static func write(_ line: String) { FileHandle.standardOutput.write(Data((line + "\n").utf8)) }
 }
 #endif

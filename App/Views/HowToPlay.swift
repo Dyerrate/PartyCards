@@ -4,18 +4,20 @@ import SwiftUI
 /// The guide's words, all in one place. If a rule or score changes, change them here too.
 private enum Guide {
     static let steps: [(title: String, text: String)] = [
-        ("Read the prompt", "Everyone answers the same one, using cards from their own hand."),
-        ("Make it filthy", "Put down one to three cards that finish the joke. Nobody sees whose is whose."),
-        ("Someone’s a saboteur", "One secret player has to sneak in a planted card. It might be you. Act normal."),
-        ("Vote twice", "Pick the funniest answer. Then pick the one you think hides the planted card."),
+        ("Get everyone in", "You need two to eight people, each with this game on their own iPhone. One taps **Start a game**. The rest tap **Join a game**, or the invite on your FaceTime call."),
+        ("Read the prompt", "Each round starts with an unfinished joke. Everyone gets the same one, and everyone tries to finish it."),
+        ("Play your answer", "You hold seven cards. Tap one, two or three that finish the joke, then tap **Play face down**."),
+        ("One of you is a saboteur", "Each round, one player secretly gets a card tagged **Planted** and has to use it. If your tag says **Harmless**, it isn’t you."),
+        ("Vote twice", "The answers appear without names. Vote for the funniest. Then vote for the one you think hides the planted card."),
+        ("Most points wins", ""),
     ]
 
     static var points: [(reason: String, points: Int)] {
         let rules = RuleSet()
         return [
-            ("Someone votes you funniest", rules.pointsPerFunnyVote),
+            ("Each vote for your answer as the funniest", rules.pointsPerFunnyVote),
             ("You catch the saboteur", rules.pointsForSpotting),
-            ("You’re the saboteur and fewer than half catch you", rules.pointsForEscaping),
+            ("You’re the saboteur, and fewer than half catch you", rules.pointsForEscaping),
         ]
     }
 
@@ -30,7 +32,13 @@ struct HowToPlayScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var step: Int
 
-    init(step: Int = 0) { _step = State(initialValue: step) }
+    /// Starts a game from the last page. Nil when there is already one to go back to.
+    private let onStart: (() -> Void)?
+
+    init(step: Int = 0, onStart: (() -> Void)? = nil) {
+        _step = State(initialValue: step)
+        self.onStart = onStart
+    }
 
     private var isLast: Bool { step == Guide.steps.count - 1 }
 
@@ -38,29 +46,29 @@ struct HowToPlayScreen: View {
         Stage { height in
             // The words' paper covers the lowest strip of the picture.
             GuidePicture(step: step, height: height)
-                .scaleEffect(isLast ? 1 : 1.14, anchor: .top)
+                .scaleEffect(step == 4 ? 1 : 1.14, anchor: .top)
                 .at(0, 98, width: 390, height: height, alignment: .topLeading)
                 .accessibilityHidden(true)
-            words.at(16, isLast ? 404 : 452, width: 358, height: isLast ? 296 : 242)
+            words.at(16, 430, width: 358, height: 264)
             HStack {
                 if step > 0 { WordButton("Back") { turn(to: step - 1) } }
                 Spacer()
                 WordButton("Close") { dismiss() }
             }
             .at(20, 50, width: 350)
-            HStack(spacing: 12) {
+            HStack(spacing: 9) {
                 ForEach(Guide.steps.indices, id: \.self) { Wick(isLit: $0 <= step) }
             }
             .accessibilityElement()
             .accessibilityLabel("Step \(step + 1) of \(Guide.steps.count)")
-            .at(120, 54, width: 150, alignment: .top)
-            Button(isLast ? "Let’s play" : "Next") {
-                if isLast { dismiss() } else { turn(to: step + 1) }
+            .at(100, 54, width: 190, alignment: .top)
+            Button(!isLast ? "Next" : (onStart == nil ? "Close" : "Start a game")) {
+                if !isLast { turn(to: step + 1) } else if let onStart { onStart() } else { dismiss() }
             }
             .buttonStyle(PlateButton(height: 60))
             .at(20, height - 122, width: 350)
         }
-        .background { Room(isNight: step == 2) }
+        .background { Room(isNight: step == 3) }
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 30).onEnded { swipe in
             guard abs(swipe.translation.width) > abs(swipe.translation.height) else { return }
@@ -76,10 +84,9 @@ struct HowToPlayScreen: View {
     private var words: some View {
         let page = Guide.steps[step]
         return Paper(line: 3) {
-            VStack(spacing: isLast ? 6 : 12) {
-                Text(page.title).display(isLast ? 34 : 38, minimum: 28).lineLimit(1).accessibilityAddTraits(.isHeader)
-                EvenLines { Text(page.text).bodyText(isLast ? 16 : 21) }
-                if isLast { points }
+            VStack(spacing: isLast ? 8 : 11) {
+                Text(page.title).display(isLast ? 31 : 34, minimum: 24).lineLimit(1).accessibilityAddTraits(.isHeader)
+                if isLast { points } else { EvenLines { Text(.init(page.text)).bodyText(19).lineSpacing(3) } }
             }
             .multilineTextAlignment(.center)
             .padding(.horizontal, 14)
@@ -98,19 +105,19 @@ struct HowToPlayScreen: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: 235, alignment: .leading)
                     Spacer(minLength: 0)
-                    Text("\(line.points)").font(Fonts.display(22))
+                    Text("\(line.points)").font(Fonts.display(24))
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 6)
                 .accessibilityElement(children: .combine)
             }
             Rectangle().fill(Palette.paperLine).frame(height: 2)
-            Text("Six rounds. The last one counts double.").font(Fonts.interface(16, weight: 800)).padding(.top, 7)
+            Text("Six rounds. The last one counts double.").font(Fonts.interface(16, weight: 800)).padding(.top, 9)
         }
         .padding(.horizontal, 8)
     }
 }
 
-/// Four candles, lit as far as you have read.
+/// Candles, lit as far as you have read.
 private struct Wick: View {
     let isLit: Bool
 
@@ -146,24 +153,36 @@ private struct GuidePicture: View {
         ZStack(alignment: .topLeading) {
             switch step {
             case 0:
+                Chair(size: 104).at(0, 66)
+                Chair(size: 104).at(286, 66)
+                figure(.goose, .smug, 150, 134, 190)
+                figure(.toad, .smug, 150, 256, 190, isFlipped: true)
+                LidTop(top: 176)
+                Button("Join a game") {}.buttonStyle(PlateButton(height: 50, padding: 20)).allowsHitTesting(false).at(118, 196, width: 154)
+            case 1:
                 figure(.possum, .laugh, 144, 76, 200)
                 figure(.pig, .laugh, 144, 314, 200, isFlipped: true)
                 figure(.owl, .shock, 146, 195, 166)
                 LidTop(top: 178)
                 PromptPaper(prompt: Guide.prompt, width: 236, height: 104, largest: 20, hasHeading: true).at(77, 150)
-            case 1:
+            case 2:
                 LidTop(top: 110)
                 PromptPaper(prompt: Guide.prompt, width: 196, height: 78, largest: 17).rotationEffect(.degrees(-1.5)).at(97, 8)
                 CardView(card: Guide.finishing, width: 112).rotationEffect(.degrees(-4)).at(70, 118)
                 CardView(card: Guide.husband, width: 112).rotationEffect(.degrees(4)).at(208, 118)
-            case 2:
+            case 3:
                 figure(.goose, .smug, 226, 132, 268)
                 LidTop(top: 250, isNight: true)
                 CardView(card: Guide.shovel, width: 130, mark: .planted).rotationEffect(.degrees(6)).at(222, 86)
-            default:
+            case 4:
                 LidTop(top: 14)
                 answer(4, [Guide.finishing, Guide.husband], "Funniest", isBrass: true).at(24, 44)
                 answer(3, [Guide.buttering, Guide.shovel], "Planted", isBrass: false).at(24, 174)
+            default:
+                figure(.raccoon, .laugh, 150, 88, 196)
+                figure(.mole, .laugh, 150, 302, 196, isFlipped: true)
+                figure(.pig, .laugh, 176, 195, 206)
+                LidTop(top: 190)
             }
         }
         .frame(width: 390, height: height, alignment: .topLeading)
