@@ -437,21 +437,22 @@ struct ShortCard: View {
     private var words: TextFit.Block {
         func fit(_ largest: CGFloat) -> TextFit.Block {
             TextFit.card(
-                card.text, width: width, padding: 10, top: 7, corner: 28, largest: largest, smallest: 13, deepest: wordsHeight)
+                card.text, width: width, padding: 10, top: 7, corner: 28, largest: largest,
+                smallest: mark == .none ? 13 : 12, deepest: wordsHeight)
         }
         guard mark != .none else { return fit(18) }
         func isClear(_ text: TextFit.Block) -> Bool {
             text.lines.enumerated().allSatisfy { row, line in
-                text.top + CGFloat(row + 1) * text.size <= chipTop + 2
+                text.top + CGFloat(row + 1) * text.size <= chipTop - 2
                     || 10 + TextFit.width(line, text.size) <= width - MarkChip.width - 9
             }
         }
-        for size in stride(from: CGFloat(18), through: 13, by: -0.5) {
+        for size in stride(from: CGFloat(18), through: 12, by: -0.5) {
             let text = fit(size)
             if isClear(text) { return text }
         }
         return TextFit.card(
-            card.text, width: width, padding: 10, top: 7, corner: 28, largest: 13, smallest: 10, deepest: chipTop + 2)
+            card.text, width: width, padding: 10, top: 7, corner: 28, largest: 12, smallest: 10, deepest: chipTop - 2)
     }
 }
 
