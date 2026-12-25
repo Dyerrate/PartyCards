@@ -8,7 +8,7 @@ enum DoorMessage: Codable {
     /// Guest: a promise about the half that follows, made before seeing the host's.
     case knock(commitment: Data)
     case answer(Pairing.Half)
-    case introduce(Pairing.Half, name: String)
+    case introduce(Pairing.Half, Visitor)
     /// Host: the table's secret, sealed with the key both phones worked out.
     case welcome(Data)
     case sorry(NearbyJoin.Problem)
@@ -23,9 +23,41 @@ extension Pipe {
 /// Someone asking the host to let them in.
 public struct JoinRequest: Identifiable, Equatable, Sendable {
     public let id: UUID
-    public let name: String
+    public let visitor: Visitor
     /// Also on the guest's screen. If the two differ, someone is in between.
     public let code: String
+}
+
+/// What a table tells phones that are looking for one.
+public struct TableSign: Hashable, Sendable {
+    public var host: Visitor
+    /// Phones at the table, the host's included.
+    public var phones: Int
+    /// A round is being played, so nobody can join until it ends.
+    public var isBusy: Bool
+
+    public init(host: Visitor, phones: Int, isBusy: Bool) {
+        self.host = host
+        self.phones = phones
+        self.isBusy = isBusy
+    }
+
+    public var isFull: Bool { phones >= NearbyLink.mostPhones }
+
+    var record: NWTXTRecord {
+        NWTXTRecord([
+            "version": Wire.version, "host": host.name, "face": host.face,
+            "phones": String(phones), "busy": isBusy ? "1" : "0",
+        ])
+    }
+
+    init?(_ record: NWTXTRecord) {
+        guard record["version"] == Wire.version, let name = record["host"], let face = record["face"],
+              let phones = record["phones"].flatMap({ Int($0) }) else { return nil }
+        self.init(
+            host: Visitor(name: String(name.prefix(10)), face: face), phones: phones,
+            isBusy: record["busy"] == "1")
+    }
 }
 
 /// The host's side: advertises the table and answers whoever knocks.
@@ -43,26 +75,29 @@ final class Door {
     }
 
     private let secret: TableSecret
-    private let hostName: String
-    private let isFull: () -> Bool
+    var sign: TableSign {
+        didSet { if sign != oldValue { listener?.service = service } }
+    }
+    /// Random, so it says nothing about the phone.
+    private let serviceName = UUID().uuidString
     private var listener: NWListener?
     private var guests: [UUID: Guest] = [:]
     private var order: [UUID] = []
     private static let mostGuests = 8
 
-    init(secret: TableSecret, hostName: String, isFull: @escaping () -> Bool) {
+    init(secret: TableSecret, sign: TableSign) {
         self.secret = secret
-        self.hostName = hostName
-        self.isFull = isFull
+        self.sign = sign
+    }
+
+    private var service: NWListener.Service {
+        NWListener.Service(name: serviceName, type: Wire.door, txtRecord: sign.record)
     }
 
     func open() {
         listener?.cancel()
         listener = try? NWListener(using: Wire.open())
-        // The service name is random, so it says nothing about the phone.
-        listener?.service = NWListener.Service(
-            name: UUID().uuidString, type: Wire.door,
-            txtRecord: NWTXTRecord(["host": hostName, "version": Wire.version]))
+        listener?.service = service
         listener?.newConnectionHandler = { [weak self] connection in
             MainActor.assumeIsolated { self?.welcome(Pipe(connection)) }
         }
@@ -85,7 +120,7 @@ final class Door {
         guard let guest = guests[id], let key = guest.key else { return }
         if !letIn {
             guest.pipe.send(.sorry(.turnedAway))
-        } else if isFull() {
+        } else if sign.isFull {
             guest.pipe.send(.sorry(.full))
         } else if let plain = try? JSONEncoder().encode(secret),
                   let sealed = try? ChaChaPoly.seal(plain, using: key) {
@@ -135,20 +170,21 @@ final class Door {
         guard var guest = guests[id] else { return }
         switch try? JSONDecoder().decode(DoorMessage.self, from: data) {
         case .knock(let commitment) where guest.commitment == nil:
-            if isFull() {
-                guest.pipe.send(.sorry(.full))
+            if sign.isFull || sign.isBusy {
+                guest.pipe.send(.sorry(sign.isFull ? .full : .busy))
                 guest.pipe.finish()
                 return forget(id)
             }
             guest.commitment = commitment
             guest.pipe.send(.answer(guest.pairing.half))
             guests[id] = guest
-        case .introduce(let half, let name) where guest.commitment != nil && guest.request == nil:
-            guard Pairing.commitment(to: half, name: name) == guest.commitment,
-                  let agreement = try? guest.pairing.agree(guest: half, host: guest.pairing.half, name: name)
+        case .introduce(let half, let visitor) where guest.commitment != nil && guest.request == nil:
+            guard Pairing.commitment(to: half, from: visitor) == guest.commitment,
+                  visitor.name.count <= 10,
+                  let agreement = try? guest.pairing.agree(guest: half, host: guest.pairing.half, visitor: visitor)
             else { fallthrough }
             guest.key = agreement.key
-            guest.request = JoinRequest(id: id, name: String(name.prefix(10)), code: agreement.code)
+            guest.request = JoinRequest(id: id, visitor: visitor, code: agreement.code)
             guests[id] = guest
             publish()
         default:
@@ -169,7 +205,7 @@ final class Door {
 /// A table someone nearby is hosting.
 public struct NearbyTable: Identifiable, Hashable, Sendable {
     public let id: String
-    public let host: String
+    public let sign: TableSign
     let endpoint: NWEndpoint
 }
 
@@ -225,10 +261,10 @@ public final class NearbyFinder {
     private func found(_ results: Set<NWBrowser.Result>) {
         let tables = results.compactMap { result -> NearbyTable? in
             guard case .service(let name, _, _, _) = result.endpoint, case .bonjour(let record) = result.metadata,
-                  record["version"] == Wire.version, let host = record["host"] else { return nil }
-            return NearbyTable(id: name, host: String(host.prefix(10)), endpoint: result.endpoint)
+                  let sign = TableSign(record) else { return nil }
+            return NearbyTable(id: name, sign: sign, endpoint: result.endpoint)
         }
-        onTables(tables.sorted { ($0.host, $0.id) < ($1.host, $1.id) })
+        onTables(tables.sorted { ($0.sign.host.name, $0.id) < ($1.sign.host.name, $1.id) })
     }
 }
 
@@ -237,6 +273,8 @@ public final class NearbyFinder {
 public final class NearbyJoin {
     public enum Problem: String, Codable, Sendable {
         case turnedAway, full
+        /// A round has started.
+        case busy
         /// The host's phone went away or never answered.
         case lost
     }
@@ -253,15 +291,15 @@ public final class NearbyJoin {
     public struct Invitation: Sendable { let secret: TableSecret }
 
     private let pipe: Pipe
-    private let name: String
+    private let visitor: Visitor
     private let pairing = Pairing()
     private let onProgress: (Progress) -> Void
     private var agreement: Pairing.Agreement?
     private var isOver = false
 
-    public init(_ table: NearbyTable, name: String, onProgress: @escaping (Progress) -> Void) {
+    public init(_ table: NearbyTable, visitor: Visitor, onProgress: @escaping (Progress) -> Void) {
         pipe = Pipe(NWConnection(to: table.endpoint, using: Wire.open()))
-        self.name = name
+        self.visitor = visitor
         self.onProgress = onProgress
     }
 
@@ -269,7 +307,7 @@ public final class NearbyJoin {
         onProgress(.connecting)
         pipe.onReady = { [weak self] in
             guard let self else { return }
-            self.pipe.send(.knock(commitment: Pairing.commitment(to: self.pairing.half, name: self.name)))
+            self.pipe.send(.knock(commitment: Pairing.commitment(to: self.pairing.half, from: self.visitor)))
         }
         pipe.onMessage = { [weak self] in self?.received($0) }
         pipe.onEnd = { [weak self] in self?.finish(.failed(.lost)) }
@@ -289,11 +327,11 @@ public final class NearbyJoin {
     private func received(_ data: Data) {
         switch try? JSONDecoder().decode(DoorMessage.self, from: data) {
         case .answer(let host) where agreement == nil:
-            guard let agreement = try? pairing.agree(guest: pairing.half, host: host, name: name) else {
+            guard let agreement = try? pairing.agree(guest: pairing.half, host: host, visitor: visitor) else {
                 return finish(.failed(.lost))
             }
             self.agreement = agreement
-            pipe.send(.introduce(pairing.half, name: name))
+            pipe.send(.introduce(pairing.half, visitor))
             onProgress(.waiting(code: agreement.code))
         case .welcome(let sealed):
             guard let key = agreement?.key, let box = try? ChaChaPoly.SealedBox(combined: sealed),

@@ -5,7 +5,7 @@
   </BuildActionEntries></BuildAction>
   <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO">
     <BuildableProductRunnable runnableDebuggingMode="0"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="A1000000000000000000000B" BuildableName="PartyCards.app" BlueprintName="PartyCards" ReferencedContainer="container:PartyCards.xcodeproj"/></BuildableProductRunnable>
-    <CommandLineArguments><CommandLineArgument argument="-seed 42" isEnabled="NO"/><CommandLineArgument argument="-saboteur you" isEnabled="NO"/><CommandLineArgument argument="-speed 0.25" isEnabled="NO"/><CommandLineArgument argument="-speed 4" isEnabled="NO"/><CommandLineArgument argument="-deck placeholder-deck" isEnabled="NO"/></CommandLineArguments>
+    <CommandLineArguments><CommandLineArgument argument="-log YES" isEnabled="NO"/><CommandLineArgument argument="-gallery YES" isEnabled="NO"/></CommandLineArguments>
   </LaunchAction>
   <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
 </Scheme>

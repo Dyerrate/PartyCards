@@ -97,7 +97,6 @@ public final class SharedTable {
 
     public func act(_ action: PlayerAction) { request(.act(action)) }
     public func start() { request(.start) }
-    public func setFillsEmptySeats(_ fill: Bool) { request(.fillEmptySeats(fill)) }
     public func backToLobby() { request(.backToLobby) }
 
     public func setProfile(_ profile: Profile) {

@@ -10,7 +10,8 @@ struct PlayTogether: GroupActivity {
     var metadata: GroupActivityMetadata {
         var metadata = GroupActivityMetadata()
         metadata.title = AppIdentity.name
-        metadata.subtitle = "A card game for 4 to 8 adults"
+        metadata.subtitle = "Tap Join to sit down"
+        metadata.previewImage = UIImage(named: "invite")?.cgImage
         metadata.type = .generic
         return metadata
     }
@@ -102,22 +103,41 @@ struct PlayTogetherButton: View {
     @StateObject private var call = GroupStateObserver()
     @State private var isInviting = false
     @State private var hasFailed = false
+    @State private var hasStarted = false
+    private let title: String
+    private let metal: PlateButton.Metal
+    private let height: CGFloat
+    private let startsAtOnce: Bool
+
+    /// `startsAtOnce` doesn't wait for a tap if a call is already on.
+    init(title: String, metal: PlateButton.Metal = .brass, height: CGFloat = 56, startsAtOnce: Bool = false) {
+        self.title = title
+        self.metal = metal
+        self.height = height
+        self.startsAtOnce = startsAtOnce
+    }
 
     var body: some View {
-        Button("Play over FaceTime") {
-            guard call.isEligibleForGroupSession else {
-                isInviting = true
-                return
-            }
-            Task {
-                do { hasFailed = try await !PlayTogether().activate() } catch { hasFailed = true }
-            }
+        Button(title) {
+            if call.isEligibleForGroupSession { offer() } else { isInviting = true }
         }
-        .buttonStyle(ChunkyButton())
+        .buttonStyle(PlateButton(metal: metal, height: height))
+        .onAppear {
+            guard startsAtOnce, !hasStarted, call.isEligibleForGroupSession else { return }
+            hasStarted = true
+            offer()
+        }
         .sheet(isPresented: $isInviting) { InviteSheet() }
         .alert("SharePlay didn’t start", isPresented: $hasFailed) {
         } message: {
             Text("Check that SharePlay is on in Settings, under FaceTime, then try again.")
+        }
+    }
+
+    /// Puts the game to everyone on the call. The session then arrives by itself.
+    private func offer() {
+        Task {
+            do { hasFailed = try await !PlayTogether().activate() } catch { hasFailed = true }
         }
     }
 }

@@ -7,7 +7,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.subspatialstudio.partycards
 DEVELOPMENT_TEAM = W62J597Z8Z
 
 // Lets the app use SharePlay. Apple only signs this for a paid developer membership. Without
-// one, put // in front of the next line: one-phone games still work.
+// one, put // in front of the next line: nearby games still work.
 CODE_SIGN_ENTITLEMENTS = Config/PartyCards.entitlements
 
 INFOPLIST_KEY_CFBundleDisplayName = $(GAME_NAME)

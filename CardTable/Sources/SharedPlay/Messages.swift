@@ -16,12 +16,6 @@ public struct Profile: Codable, Hashable, Sendable {
         self.name = String(name.prefix(Self.longestName))
         self.face = face
     }
-
-    init(botID: PlayerID, name: String, face: String) {
-        id = botID
-        self.name = name
-        self.face = face
-    }
 }
 
 /// Someone in the lobby or the game, as everyone sees them.
@@ -44,9 +38,16 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     public let id: PlayerID
     public let name: String
     public let face: String
-    public let isSimulated: Bool
     public let presence: Presence
     public let place: Place
+
+    public init(id: PlayerID, name: String, face: String, presence: Presence, place: Place) {
+        self.id = id
+        self.name = name
+        self.face = face
+        self.presence = presence
+        self.place = place
+    }
 }
 
 public enum Notice: String, Codable, Sendable {
@@ -74,7 +75,6 @@ public enum TableMessage: Codable, Sendable {
     public enum Request: Codable, Sendable {
         case act(PlayerAction)
         case start
-        case fillEmptySeats(Bool)
         case backToLobby
     }
 }
@@ -84,7 +84,10 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public let term: Int
     public var sequence = 0
     public let people: [Person]
-    public let fillsEmptySeats: Bool
+    /// The player whose phone deals.
+    public let host: PlayerID
+    /// The most who can play with this deck.
+    public let capacity: Int
     public let canStart: Bool
     /// Nil in the lobby.
     public let table: PublicTable?
