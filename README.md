@@ -10,7 +10,7 @@ Working title in `Config/Game.xcconfig` (`GAME_NAME`), the only place it is set.
 ## Run it
 1. Open `PartyCards.xcodeproj` in Xcode 16 or later.
 2. Choose an iPhone simulator (iOS 17 or later) and press Run.
-3. For a real iPhone, pick your team under Signing and change `PRODUCT_BUNDLE_IDENTIFIER` in `Config/Game.xcconfig`. SharePlay needs a paid developer membership.
+3. For a real iPhone, sign in to Xcode with an account on the Sub Spatial Studio LLC team. The team and app ID are in `Config/Game.xcconfig`.
 4. For SharePlay, install it on two iPhones signed in to different Apple Accounts.
 
 Run the rules tests with `cd CardTable && swift test`.
