@@ -37,6 +37,6 @@ How many cards a player has put down is never shown, because it would match them
 - Each phone makes one lasting player ID, so someone who drops out gets their seat and hand back.
 
 ## Same room
-From iOS 17, SharePlay can start without a FaceTime call, so the same connection covers both. The app offers Apple's invitation sheet when there is no call. A separate "nearby" button isn't built.
+From iOS 17, SharePlay can start without a FaceTime call, so the same connection covers both. The app offers Apple's invitation sheet when there is no call. Host nearby and Join nearby use a different connection (`CardTable/Sources/NearbyPlay`): direct Wi-Fi between the phones, with the same messages and rules on top.
 
 Sources: [GroupSessionMessenger](https://developer.apple.com/documentation/groupactivities/groupsessionmessenger), [send(_:to:)](https://developer.apple.com/documentation/groupactivities/groupsessionmessenger/send(_:to:)-2a4ku), [participant limit](https://developer.apple.com/forums/thread/695814), [SharePlay by AirDrop](https://developer.apple.com/videos/play/wwdc2023/10239/), [SharePlay security](https://support.apple.com/guide/security/sec3a159a893/web)
