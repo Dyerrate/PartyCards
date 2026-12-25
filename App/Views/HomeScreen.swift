@@ -3,6 +3,7 @@ import SwiftUI
 struct HomeScreen: View {
     @Bindable var model: GameModel
     @State private var isRevealed = false
+    @State private var showsGuide = false
 
     private struct Guest: Identifiable {
         let face: Face
@@ -22,7 +23,14 @@ struct HomeScreen: View {
     var body: some View {
         Stage(width: 390, height: 788) { height in
             VStack(alignment: .leading, spacing: 10) {
-                Text(AppIdentity.name).bodyText(18, bold: true)
+                HStack {
+                    Text(AppIdentity.name).bodyText(18, bold: true)
+                    Spacer()
+                    Button { showsGuide = true } label: {
+                        Text("How to play").bodyText(bold: true).frame(minHeight: 44)
+                    }
+                }
+                .padding(.vertical, -10)
                 FlowLayout(spacing: 10) {
                     ForEach(["He", "put", "his"], id: \.self) { Text($0) }
                     CensoredWord(word: "elbow", isRevealed: $isRevealed)
@@ -43,6 +51,7 @@ struct HomeScreen: View {
         }
         .foregroundStyle(Palette.cream)
         .background(Palette.room.ignoresSafeArea())
+        .fullScreenCover(isPresented: $showsGuide) { HowToPlayScreen() }
     }
 
     private var controls: some View {
