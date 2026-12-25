@@ -28,7 +28,7 @@ final class Room {
     }
 
     @discardableResult
-    func join(_ id: String, as player: String? = nil, perType: Int = 40) -> Phone {
+    func join(_ id: String, as player: String? = nil, perType: Int = 40, opening: SharedTable.Opening = .findOrStart) -> Phone {
         let deck = Deck(
             prompts: (0..<12).map { Prompt(id: "p\($0)", text: "Prompt \($0)") },
             cards: CardType.allCases.flatMap { type in
@@ -36,7 +36,7 @@ final class Room {
             })
         let table = SharedTable(
             phone: id, profile: Profile(id: player ?? "player-\(id)", name: id, face: "toad"),
-            faces: Self.faces, deck: deck, clock: clock,
+            faces: Self.faces, deck: deck, opening: opening, clock: clock,
             random: SeededRandom(seed: UInt64(id.utf8.reduce(7) { $0 &* 31 &+ Int($1) }))
         ) { [unowned self] message, destination in
             let data = try! JSONEncoder().encode(message)
@@ -103,6 +103,31 @@ final class Room {
 }
 
 @Suite struct SharedPlayTests {
+    @Test func aNearbyHostDealsAtOnceAndGuestsNeverStartTheirOwnTable() {
+        let room = Room()
+        // The guest's phone comes first in every tie-break, and still must not take over.
+        room.join("a", opening: .join)
+        room.run(30)
+        #expect(room.state("a").snapshot == nil)
+        room.join("b", opening: .host)
+        room.run(0.2)
+        #expect(room.dealers == ["b"])
+        #expect(room.state("a").snapshot?.people.count == 2)
+    }
+
+    @Test func nearbyGuestsCarryOnWhenTheHostLeaves() {
+        let room = Room()
+        room.join("b", opening: .host)
+        for guest in ["a", "c", "d", "e"] { room.join(guest, opening: .join) }
+        room.run(1)
+        room["b"].start()
+        room.run(1)
+        room.leave("b")
+        room.run(20)
+        #expect(room.dealers == ["a"])
+        #expect(room.phase("c") != nil)
+    }
+
     @Test func onePhoneBecomesDealerAndLateArrivalsFollow() {
         let room = Room("b", "c")
         room.run(3)

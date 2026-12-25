@@ -1,256 +1,306 @@
 {
   "deck": "paper-playtest",
-  "version": 1,
+  "version": 2,
   "cards": [
     {
       "id": "P01",
       "type": "person",
-      "text": "The backup husband"
+      "text": "The backup husband",
+      "art": 0
     },
     {
       "id": "P02",
       "type": "person",
-      "text": "A very thorough plumber"
+      "text": "A very thorough plumber",
+      "art": 3
     },
     {
       "id": "P03",
       "type": "person",
-      "text": "The widow, already dating"
+      "text": "The widow, already dating",
+      "art": 1
     },
     {
       "id": "P04",
       "type": "person",
-      "text": "An undertaker with warm hands"
+      "text": "An undertaker with warm hands",
+      "art": 3
     },
     {
       "id": "P05",
       "type": "person",
-      "text": "My landlord"
+      "text": "My landlord",
+      "art": 0
     },
     {
       "id": "P06",
       "type": "person",
-      "text": "The night nurse"
+      "text": "The night nurse",
+      "art": 1
     },
     {
       "id": "P07",
       "type": "person",
-      "text": "A retired magician"
+      "text": "A retired magician",
+      "art": 3
     },
     {
       "id": "P08",
       "type": "person",
-      "text": "The other Kevin"
+      "text": "The other Kevin",
+      "art": 2
     },
     {
       "id": "P09",
       "type": "person",
-      "text": "The man from the brochure"
+      "text": "The man from the brochure",
+      "art": 0
     },
     {
       "id": "P10",
       "type": "person",
-      "text": "The neighbor with binoculars"
+      "text": "The neighbor with binoculars",
+      "art": 2
     },
     {
       "id": "P11",
       "type": "person",
-      "text": "The boat mechanic"
+      "text": "The boat mechanic",
+      "art": 3
     },
     {
       "id": "P12",
       "type": "person",
-      "text": "Our tax accountant"
+      "text": "Our tax accountant",
+      "art": 2
     },
     {
       "id": "P13",
       "type": "person",
-      "text": "The previous tenant"
+      "text": "The previous tenant",
+      "art": 1
     },
     {
       "id": "P14",
       "type": "person",
-      "text": "The best man"
+      "text": "The best man",
+      "art": 0
     },
     {
       "id": "T01",
       "type": "thing",
-      "text": "The good shovel"
+      "text": "The good shovel",
+      "art": 1
     },
     {
       "id": "T02",
       "type": "thing",
-      "text": "A moist handshake"
+      "text": "A moist handshake",
+      "art": 3
     },
     {
       "id": "T03",
       "type": "thing",
-      "text": "The bedside drawer"
+      "text": "The bedside drawer",
+      "art": 2
     },
     {
       "id": "T04",
       "type": "thing",
-      "text": "Nine disappointing inches of snow"
+      "text": "Nine disappointing inches of snow",
+      "art": 1
     },
     {
       "id": "T05",
       "type": "thing",
-      "text": "A folding chair"
+      "text": "A folding chair",
+      "art": 1
     },
     {
       "id": "T06",
       "type": "thing",
-      "text": "The emergency butter"
+      "text": "The emergency butter",
+      "art": 0
     },
     {
       "id": "T07",
       "type": "thing",
-      "text": "An unlabeled casserole"
+      "text": "An unlabeled casserole",
+      "art": 0
     },
     {
       "id": "T08",
       "type": "thing",
-      "text": "A suspiciously heavy suitcase"
+      "text": "A suspiciously heavy suitcase",
+      "art": 2
     },
     {
       "id": "T09",
       "type": "thing",
-      "text": "The spare key"
+      "text": "The spare key",
+      "art": 2
     },
     {
       "id": "T10",
       "type": "thing",
-      "text": "A slightly damp envelope"
+      "text": "A slightly damp envelope",
+      "art": 3
     },
     {
       "id": "T11",
       "type": "thing",
-      "text": "A prize-winning zucchini"
+      "text": "A prize-winning zucchini",
+      "art": 0
     },
     {
       "id": "T12",
       "type": "thing",
-      "text": "A stapler"
+      "text": "A stapler",
+      "art": 1
     },
     {
       "id": "T13",
       "type": "thing",
-      "text": "The guest towels"
+      "text": "The guest towels",
+      "art": 3
     },
     {
       "id": "T14",
       "type": "thing",
-      "text": "Leftover potato salad"
+      "text": "Leftover potato salad",
+      "art": 0
     },
     {
       "id": "A01",
       "type": "action",
-      "text": "slowly buttering"
+      "text": "slowly buttering",
+      "art": 1
     },
     {
       "id": "A02",
       "type": "action",
-      "text": "finishing before"
+      "text": "finishing before",
+      "art": 2
     },
     {
       "id": "A03",
       "type": "action",
-      "text": "burying"
+      "text": "burying",
+      "art": 0
     },
     {
       "id": "A04",
       "type": "action",
-      "text": "politely entering"
+      "text": "politely entering",
+      "art": 0
     },
     {
       "id": "A05",
       "type": "action",
-      "text": "going halves on"
+      "text": "going halves on",
+      "art": 3
     },
     {
       "id": "A06",
       "type": "action",
-      "text": "holding onto"
+      "text": "holding onto",
+      "art": 3
     },
     {
       "id": "A07",
       "type": "action",
-      "text": "apologizing to"
+      "text": "apologizing to",
+      "art": 3
     },
     {
       "id": "A08",
       "type": "action",
-      "text": "waking up beside"
+      "text": "waking up beside",
+      "art": 2
     },
     {
       "id": "A09",
       "type": "action",
-      "text": "carefully unwrapping"
+      "text": "carefully unwrapping",
+      "art": 1
     },
     {
       "id": "A10",
       "type": "action",
-      "text": "sitting on"
+      "text": "sitting on",
+      "art": 0
     },
     {
       "id": "A11",
       "type": "action",
-      "text": "returning"
+      "text": "returning",
+      "art": 0
     },
     {
       "id": "A12",
       "type": "action",
-      "text": "blowing the dust off"
+      "text": "blowing the dust off",
+      "art": 1
     },
     {
       "id": "A13",
       "type": "action",
-      "text": "borrowing"
+      "text": "borrowing",
+      "art": 3
     },
     {
       "id": "A14",
       "type": "action",
-      "text": "quietly replacing"
+      "text": "quietly replacing",
+      "art": 2
     },
     {
       "id": "W01",
       "type": "twist",
-      "text": "...with the lights on"
+      "text": "...with the lights on",
+      "art": 0
     },
     {
       "id": "W02",
       "type": "twist",
-      "text": "...before the body was cold"
+      "text": "...before the body was cold",
+      "art": 3
     },
     {
       "id": "W03",
       "type": "twist",
-      "text": "...and he thanked me"
+      "text": "...and he thanked me",
+      "art": 1
     },
     {
       "id": "W04",
       "type": "twist",
-      "text": "...twice before lunch"
+      "text": "...twice before lunch",
+      "art": 0
     },
     {
       "id": "W05",
       "type": "twist",
-      "text": "...in front of the caterers"
+      "text": "...in front of the caterers",
+      "art": 2
     },
     {
       "id": "W06",
       "type": "twist",
-      "text": "...for insurance purposes"
+      "text": "...for insurance purposes",
+      "art": 1
     },
     {
       "id": "W07",
       "type": "twist",
-      "text": "...without taking my socks off"
+      "text": "...without taking my socks off",
+      "art": 2
     },
     {
       "id": "W08",
       "type": "twist",
-      "text": "...as the will requested"
+      "text": "...as the will requested",
+      "art": 3
     }
   ],
   "prompts": [

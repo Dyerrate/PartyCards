@@ -15,6 +15,15 @@ public final class SharedTable {
         case phone(PhoneID)
     }
 
+    public enum Opening: Sendable {
+        /// Look for a game, and start one if there is none. For SharePlay, where nobody hosts.
+        case findOrStart
+        /// Deal from the first moment.
+        case host
+        /// Wait for the game this phone was let into, however long it takes to reach.
+        case join
+    }
+
     public struct State: Equatable, Sendable {
         /// Nil until this phone has found or become a dealer.
         public var snapshot: Snapshot?
@@ -33,6 +42,7 @@ public final class SharedTable {
     private let patience: PatienceRules
     private let faces: [String]
     private let clock: any GameClock
+    private let opening: Opening
     private var random: RandomSource
     private let send: (TableMessage, Destination) -> Void
 
@@ -66,7 +76,7 @@ public final class SharedTable {
 
     public init(
         phone: PhoneID, profile: Profile, faces: [String], deck: Deck, rules: RuleSet = RuleSet(),
-        patience: PatienceRules = PatienceRules(), clock: any GameClock,
+        patience: PatienceRules = PatienceRules(), opening: Opening = .findOrStart, clock: any GameClock,
         random: any RandomNumberGenerator, send: @escaping (TableMessage, Destination) -> Void
     ) {
         self.phone = phone
@@ -75,6 +85,7 @@ public final class SharedTable {
         self.deck = deck
         self.rules = rules
         self.patience = patience
+        self.opening = opening
         self.clock = clock
         self.random = RandomSource(random)
         self.send = send
@@ -194,6 +205,8 @@ public final class SharedTable {
             dealer.step(by: min(elapsed, 0.5))
             publish()
         } else if state.snapshot == nil {
+            if opening == .host { becomeDealer() }
+            guard opening == .findOrStart else { return }
             // Wait if someone here already knows a dealer, even one that is quiet for now.
             let gameExists = peers.values.contains { $0.term > 0 }
             let isFirst = !peers.contains { isAlive($0.value) && $0.key < phone }

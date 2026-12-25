@@ -8,11 +8,14 @@ public struct Card: Codable, Hashable, Identifiable, Sendable {
     public let id: String
     public let type: CardType
     public let text: String
+    /// Which of its type's drawings goes on the card, if the deck says.
+    public let art: Int?
 
-    public init(id: String, type: CardType, text: String) {
+    public init(id: String, type: CardType, text: String, art: Int? = nil) {
         self.id = id
         self.type = type
         self.text = text
+        self.art = art
     }
 }
 
