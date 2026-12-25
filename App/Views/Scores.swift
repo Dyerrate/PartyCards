@@ -3,10 +3,10 @@ import SwiftUI
 
 extension PlayerView {
     func name(_ id: PlayerID) -> String {
-        seats.first { $0.id == id }?.player.name ?? id
+        table.seats.first { $0.id == id }?.player.name ?? id
     }
 
-    var standings: [Seat] { seats.sorted { $0.score > $1.score } }
+    var standings: [Seat] { table.seats.sorted { $0.score > $1.score } }
 }
 
 struct UnmaskScreen: View {
