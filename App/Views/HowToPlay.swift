@@ -78,7 +78,7 @@ struct HowToPlayScreen: View {
         return Paper(line: 3) {
             VStack(spacing: isLast ? 6 : 12) {
                 Text(page.title).display(isLast ? 34 : 38, minimum: 28).lineLimit(1).accessibilityAddTraits(.isHeader)
-                Text(page.text).bodyText(isLast ? 16 : 21).minimumScaleFactor(0.8)
+                EvenLines { Text(page.text).bodyText(isLast ? 16 : 21) }
                 if isLast { points }
             }
             .multilineTextAlignment(.center)
