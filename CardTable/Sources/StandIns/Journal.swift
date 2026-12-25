@@ -1,3 +1,5 @@
+// Empty in release builds, so nothing here ships.
+#if DEBUG
 import Foundation
 import GameRules
 
@@ -41,3 +43,4 @@ public struct Journal {
         table.seats.first { $0.id == id }?.player.name ?? id
     }
 }
+#endif

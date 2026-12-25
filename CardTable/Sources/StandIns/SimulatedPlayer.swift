@@ -1,3 +1,5 @@
+// Empty in release builds, so nothing here ships.
+#if DEBUG
 import Foundation
 import GameRules
 
@@ -71,3 +73,4 @@ public struct SimulatedPlayer {
         }
     }
 }
+#endif

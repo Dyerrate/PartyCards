@@ -218,7 +218,7 @@ struct VoteScreen: View {
                     .frame(width: 34)
                 VStack(alignment: .leading, spacing: isMine ? 0 : 3) {
                     ForEach(answer.cards) { card in
-                        if isMine { plain(card) } else { Slip(card: card, largest: words) }
+                        if isMine { plain(card, isFirst: card == answer.cards.first) } else { Slip(card: card, largest: words) }
                     }
                 }
                 Spacer(minLength: 0)
@@ -262,9 +262,9 @@ struct VoteScreen: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    /// A card of the player's own answer, which is out of play.
-    private func plain(_ card: Card) -> some View {
-        let words = TextFit.slip(card.text, largest: words, width: isRoomy ? 230 : 206)
+    /// A card of the player's own answer, which is out of play. The first one leaves room for “Yours”.
+    private func plain(_ card: Card, isFirst: Bool) -> some View {
+        let words = TextFit.slip(card.text, largest: words, width: isFirst ? 200 : 244)
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             TypeIcon(type: card.type, size: 16, color: card.type.fill).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
             Lines(lines: words.lines, size: words.size, lineHeight: 1.12, alignment: .leading)
