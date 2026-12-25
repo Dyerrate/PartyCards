@@ -22,9 +22,12 @@ struct TableTop: View {
     let shape: TableShape
     var wood = WoodColors.day
     private let thickness: CGFloat = 26
+    /// Extra canvas on every side, so a wide table reaches the edges of a screen wider than the stage.
+    private let bleed: CGFloat = 60
 
     var body: some View {
         Canvas { context, _ in
+            context.translateBy(x: bleed, y: bleed)
             let c = shape.center, r = shape.radius
             let top = Path(ellipseIn: CGRect(x: c.x - r.width, y: c.y - r.height, width: r.width * 2, height: r.height * 2))
             context.fill(top.offsetBy(dx: 0, dy: thickness), with: .color(wood.rim))
@@ -44,6 +47,7 @@ struct TableTop: View {
                 x: c.x - r.width + 5, y: c.y - r.height + 5, width: r.width * 2 - 10, height: r.height * 2 - 10)
             context.stroke(Path(ellipseIn: inner), with: .color(.white.opacity(0.16)), lineWidth: 4)
         }
+        .padding(-bleed)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -136,12 +140,19 @@ struct TableScene: View {
                 .padding(.horizontal, 8)
                 .frame(height: 20)
                 .background(isBackSoon ? Palette.cream : Palette.ink, in: Capsule())
-                .offset(y: 15)
+                .fixedSize()
+                .offset(x: labelShift(place, text: isBackSoon ? "Back soon" : place.name), y: 15)
         }
         .position(x: place.position.x, y: place.position.y + headSize / 2 - 13)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(place.name)
         .accessibilityValue(isBackSoon ? "Back soon" : (place.hasPlayed && showsPackets ? "Finished" : ""))
+    }
+
+    /// Moves a long name in from the edge of the screen. The width is an estimate, on the wide side.
+    private func labelShift(_ place: Place, text: String) -> CGFloat {
+        let half = (CGFloat(text.count) * 8 + 16) / 2, x = place.position.x
+        return min(max(x, half), shape.stageWidth - half) - x
     }
 
     private func packetPosition(_ place: Place) -> CGPoint {
@@ -151,7 +162,9 @@ struct TableScene: View {
         if table.seats.count > 6 {
             return CGPoint(x: isLeft ? x + half + 3 : x - half - 3, y: y - 9)
         }
-        if shape.isLandscape || place.sine > 0.95 { return CGPoint(x: x + half + 11, y: y + 9) }
+        if shape.isLandscape { return CGPoint(x: x + half + 11, y: y + 9) }
+        // Beside the head, because the prompt covers the table below it.
+        if place.sine > 0.8 { return CGPoint(x: x + side * (half + 11), y: y + 9) }
         if place.sine <= 0.2 { return CGPoint(x: x + side * (half + 12), y: y + 5) }
         return CGPoint(x: x + side * 8, y: y + half + 32)
     }

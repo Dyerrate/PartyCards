@@ -271,11 +271,11 @@ struct BuildScreen: View {
         Group {
             TableScene(table: view.table, me: view.me, shape: isLandscape ? .landscape : .play)
             if isLandscape {
-                PromptSheet(prompt: view.prompt, size: 20, minimum: 16).at(62, 122, width: 184, alignment: .top)
+                PromptSheet(prompt: view.prompt, size: 20, minimum: 14).at(62, 122, width: 184, height: 92, alignment: .top)
                 spots.at(260, 122, width: 314)
                 playButton.at(592, 126, width: 160, alignment: .top)
             } else {
-                PromptSheet(prompt: view.prompt).at(112, 138, width: 166, alignment: .top)
+                PromptSheet(prompt: view.prompt, minimum: 16).at(112, 138, width: 166, height: 146, alignment: .top)
                 spots.at(20, 288, width: 350)
                 playButton.at(20, 386, width: 350, alignment: .top)
             }

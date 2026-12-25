@@ -271,6 +271,8 @@ struct Stage<Content: View>: View {
 /// Lays views out left to right and wraps onto new lines.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 4
+    /// Space between lines. The same as `spacing` unless set.
+    var lineSpacing: CGFloat?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         arrange(subviews, width: proposal.width ?? .infinity).size
@@ -292,7 +294,7 @@ struct FlowLayout: Layout {
             let size = subview.sizeThatFits(ProposedViewSize(width: width.isFinite ? width : nil, height: nil))
             if x > 0, x + size.width > width {
                 x = 0
-                y += lineHeight + spacing
+                y += lineHeight + (lineSpacing ?? spacing)
                 lineHeight = 0
             }
             frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))

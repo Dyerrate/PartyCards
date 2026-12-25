@@ -28,7 +28,7 @@ struct HandView: View {
                     ForEach(view.hand) { card in
                         interactive(card) {
                             CardTile(
-                                card: card, textSize: 19, minimumSize: 16, lines: 2, iconSize: 18,
+                                card: card, textSize: 19, minimumSize: 13, lines: 2, iconSize: 18,
                                 mark: Mark(card: card, in: view))
                                 .frame(height: 72)
                         }

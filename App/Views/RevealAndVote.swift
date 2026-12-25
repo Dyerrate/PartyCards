@@ -8,7 +8,8 @@ struct RevealScreen: View {
 
     var body: some View {
         TableScene(table: table, me: me, shape: .reveal, showsPackets: false)
-        PromptSheet(prompt: table.prompt, size: 19, minimum: 17).at(113, 144, width: 164, alignment: .top)
+        PromptSheet(prompt: table.prompt, size: 19, minimum: 14)
+            .at(195 - promptWidth / 2, 167, width: promptWidth, height: 100, alignment: .top)
         if let answer = table.answers.last {
             ForEach(Array(answer.cards.enumerated()), id: \.element.id) { index, card in
                 let spot = Self.spots(answer.cards.count)[index]
@@ -22,7 +23,7 @@ struct RevealScreen: View {
                     .accessibilityLabel("Name hidden")
                 Text("played this").display(24)
             }
-            .at(20, 596, width: 350, alignment: .top)
+            .at(20, 616, width: 350, alignment: .top)
             HStack {
                 Text("Answer \(answer.id + 1) of \(table.answerCount)").bodyText(bold: true)
                 Spacer()
@@ -34,12 +35,21 @@ struct RevealScreen: View {
         }
     }
 
+    /// Narrower when a name on each side reaches in towards the middle.
+    private var promptWidth: CGFloat {
+        switch table.seats.count {
+        case ...5: 230
+        case 6: 146
+        default: 184
+        }
+    }
+
     /// Where each card of an answer lies. They overlap a little, but never cover any text.
     private static func spots(_ count: Int) -> [(x: CGFloat, y: CGFloat, width: CGFloat)] {
         switch count {
-        case 1: [(107, 270, 176)]
-        case 2: [(74, 242, 176), (166, 328, 176)]
-        default: [(38, 236, 160), (192, 262, 160), (116, 400, 160)]
+        case 1: [(107, 286, 176)]
+        case 2: [(74, 258, 176), (166, 376, 176)]
+        default: [(38, 252, 160), (192, 278, 160), (116, 416, 160)]
         }
     }
 
@@ -103,7 +113,7 @@ private struct FlippingCard: View {
 
     var body: some View {
         CardTile(
-            card: card, textSize: width < 176 ? 27 : 31, minimumSize: 24, lines: 4, iconSize: 20,
+            card: card, textSize: width < 176 ? 27 : 31, minimumSize: 18, lines: 3, iconSize: 20,
             shape: Corners.card, artSize: width < 176 ? nil : 100)
             .frame(width: width, height: width < 176 ? 150 : 216)
             .opacity(isFaceUp ? 1 : 0)

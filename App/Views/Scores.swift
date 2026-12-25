@@ -146,24 +146,32 @@ struct FinalScreen: View {
         winners.at(0, 100, width: 390, height: 190, alignment: .bottom)
         TableTop(shape: TableShape(center: CGPoint(x: 195, y: 334), radius: CGSize(width: 250, height: 110)))
         Palette.room.at(-60, 396, width: 510, height: stageHeight)
-        if let best = table.bestAnswer { bestAnswer(best).at(30, 266, width: 330, alignment: .top) }
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(table.standings.filter { !table.winners.contains($0.id) }) { seat in
-                    HStack(spacing: 10) {
-                        PlayerFace(id: seat.id, size: 31)
-                        Text(seat.player.name)
-                        Spacer()
-                        Text("\(seat.score)")
+        // The list starts lower when the best answer is a tall one.
+        VStack(spacing: 12) {
+            VStack {
+                if let best = table.bestAnswer { bestAnswer(best) }
+            }
+            .frame(width: 330)
+            .frame(minHeight: 174, alignment: .top)
+            .layoutPriority(1)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(table.standings.filter { !table.winners.contains($0.id) }) { seat in
+                        HStack(spacing: 10) {
+                            PlayerFace(id: seat.id, size: 31)
+                            Text(seat.player.name)
+                            Spacer()
+                            Text("\(seat.score)")
+                        }
+                        .display(22)
+                        .frame(minHeight: 37)
+                        .accessibilityElement(children: .combine)
                     }
-                    .display(22)
-                    .frame(minHeight: 37)
-                    .accessibilityElement(children: .combine)
                 }
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .at(28, 452, width: 334, height: stageHeight - 604)
+        .at(28, 266, width: 334, height: stageHeight - 418, alignment: .top)
         VStack(spacing: 4) {
             Button("Play again") { model.playAgain() }.buttonStyle(ChunkyButton())
             Button { model.quit() } label: {

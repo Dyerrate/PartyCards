@@ -180,7 +180,8 @@ struct LobbyScreen: View {
             }
         }
         .buttonStyle(.plain)
-        .disabled(!isMe)
+        // Not `disabled`, which would fade everyone else as if they had dropped out.
+        .allowsHitTesting(isMe)
         .accessibilityElement(children: .combine)
     }
 }

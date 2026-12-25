@@ -67,8 +67,8 @@ struct HowToPlayScreen: View {
             VStack(spacing: 12) {
                 GuidePicture(step: index)
                     .frame(width: 330, height: 230)
-                    .padding(.top, 18)
-                    .padding(.bottom, 14)
+                    .padding(.top, 6)
+                    .padding(.bottom, 4)
                     .accessibilityHidden(true)
                 Text(Guide.steps[index].title).display(40, minimum: 28).lineLimit(1).accessibilityAddTraits(.isHeader)
                 Text(Guide.steps[index].text).bodyText(19)

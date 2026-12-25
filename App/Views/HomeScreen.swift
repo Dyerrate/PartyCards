@@ -22,7 +22,7 @@ struct HomeScreen: View {
 
     var body: some View {
         Stage(width: 390, height: 788) { height in
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Text(AppIdentity.name).bodyText(18, bold: true)
                     Spacer()
@@ -31,7 +31,7 @@ struct HomeScreen: View {
                     }
                 }
                 .padding(.vertical, -10)
-                FlowLayout(spacing: 10) {
+                FlowLayout(spacing: 10, lineSpacing: 0) {
                     ForEach(["He", "put", "his"], id: \.self) { Text($0) }
                     CensoredWord(word: "elbow", isRevealed: $isRevealed)
                     ForEach(["in", "my", "casserole"], id: \.self) { Text($0) }
