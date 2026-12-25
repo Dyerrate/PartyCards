@@ -16,6 +16,12 @@ public struct Profile: Codable, Hashable, Sendable {
         self.name = String(name.prefix(Self.longestName))
         self.face = face
     }
+
+    init(botID: PlayerID, name: String, face: String) {
+        id = botID
+        self.name = name
+        self.face = face
+    }
 }
 
 /// Someone in the lobby or the game, as everyone sees them.

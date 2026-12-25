@@ -1,9 +1,9 @@
 import CoreText
 import GameRules
+import SharedPlay
 import SwiftUI
 
-// Values from the designer's tokens.json, version 2. The look is still waiting for approval,
-// so colours, corners and fonts are kept here rather than in the screens.
+// Values from the designer's tokens.json, version 2.
 
 extension Color {
     init(hex: UInt32) {
@@ -16,6 +16,7 @@ extension Color {
 
 enum Palette {
     static let room = Color(hex: 0x1F5650)
+    static let roomDeep = Color(hex: 0x123A38)
     static let roomGlow = Color(hex: 0x2F7A6C)
     static let night = Color(hex: 0x0E2430)
     static let spotlight = Color(hex: 0x2C5566)
@@ -97,10 +98,51 @@ enum Face: String, CaseIterable {
 
     var image: String { "character-\(rawValue)" }
 
-    /// Until players can choose, faces are given out in seat order.
-    static func of(_ id: PlayerID, in view: PlayerView) -> Face {
-        let seat = view.seats.firstIndex { $0.id == id } ?? 0
-        return allCases[seat % allCases.count]
+    var label: String {
+        switch self {
+        case .toad: "Toad"
+        case .goose: "Widow"
+        case .mole: "Undertaker"
+        case .possum: "Possum"
+        case .badger: "Husband"
+        case .pig: "Pig"
+        case .raccoon: "Raccoon"
+        case .owl: "Owl"
+        }
+    }
+}
+
+/// Everyone's face, and who has dropped out.
+struct SeatLooks: Equatable {
+    private var faces: [PlayerID: Face] = [:]
+    private var presence: [PlayerID: Person.Presence] = [:]
+
+    init() {}
+
+    /// A one-phone game gives faces out in seat order.
+    init(seats: [PublicTable.Seat]) {
+        for (seat, face) in zip(seats, Face.allCases) { faces[seat.id] = face }
+    }
+
+    init(people: [Person]) {
+        for person in people {
+            faces[person.id] = Face(rawValue: person.face)
+            presence[person.id] = person.presence
+        }
+    }
+
+    func face(of id: PlayerID) -> Face { faces[id] ?? .toad }
+    func presence(of id: PlayerID) -> Person.Presence { presence[id] ?? .here }
+}
+
+private struct SeatLooksKey: EnvironmentKey {
+    static var defaultValue: SeatLooks { SeatLooks() }
+}
+
+extension EnvironmentValues {
+    var seatLooks: SeatLooks {
+        get { self[SeatLooksKey.self] }
+        set { self[SeatLooksKey.self] = newValue }
     }
 }
 

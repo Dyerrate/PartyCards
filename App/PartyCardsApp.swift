@@ -10,7 +10,8 @@ struct PartyCardsApp: App {
         WindowGroup {
             RootView(model: model)
                 .onChange(of: scenePhase) { _, phase in
-                    model.setPaused(phase != .active)
+                    model.scenePhaseChanged(
+                        isActive: phase == .active, isInBackground: phase == .background)
                 }
         }
     }
@@ -23,13 +24,19 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            if let view = model.view {
-                GameScreen(model: model, view: view)
-                    .task { await model.run() }
+            if model.isShared, model.profile == nil {
+                ProfileScreen(model: model) {}
+            } else if let table = model.table {
+                GameScreen(model: model, table: table, hand: model.view)
+            } else if model.isShared {
+                LobbyScreen(model: model)
             } else {
                 HomeScreen(model: model)
             }
         }
+        .task { await model.run() }
+        .task { await model.listenForSharePlay() }
+        .environment(\.seatLooks, model.looks)
         .environment(\.captureOverride, $showsHandAnyway)
         // The choice lasts until the capture ends.
         .onChange(of: isSceneCaptured) { _, _ in showsHandAnyway = false }

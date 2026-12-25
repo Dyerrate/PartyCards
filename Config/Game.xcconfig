@@ -4,4 +4,8 @@ GAME_NAME = Redacted
 // Placeholder. Change it to an identifier you own before running on a real iPhone.
 PRODUCT_BUNDLE_IDENTIFIER = com.example.partycards
 
+// Lets the app use SharePlay. Apple only signs this for a paid developer membership. Without
+// one, put // in front of the next line: one-phone games still work.
+CODE_SIGN_ENTITLEMENTS = Config/PartyCards.entitlements
+
 INFOPLIST_KEY_CFBundleDisplayName = $(GAME_NAME)

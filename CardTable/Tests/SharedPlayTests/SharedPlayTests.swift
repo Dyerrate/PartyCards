@@ -167,6 +167,22 @@ final class Room {
         #expect(room.state("a").snapshot?.table?.seats.count == 5)
     }
 
+    @Test func friendTakesABotsSeatNextRound() {
+        let room = Room("a", "b")
+        room.startGame(from: "a", filling: true)
+        #expect(room.state("b").snapshot?.people.filter(\.isSimulated).map(\.name) == ["Bot Mole", "Bot Possum", "Bot Badger"])
+        room.join("c")
+        room.run(until: .unmask, on: "c")
+        #expect(room.state("c").snapshot?.hand == nil)
+        room.run(until: .role, on: "c")
+        #expect(room.state("c").snapshot?.hand != nil)
+        #expect(room.state("a").snapshot?.table?.seats.count == 5)
+        #expect(room.state("a").snapshot?.people.count { $0.isSimulated } == 2)
+        #expect(room.state("a").snapshot?.people.count == 5)
+        room.run(until: .finished, on: "c", limit: 900)
+        #expect(room.phase("c") == .finished)
+    }
+
     @Test func ninthPersonOnlyWatches() {
         let room = Room("a", "b", "c", "d", "e", "f", "g", "h", "i")
         room.startGame(from: "a")

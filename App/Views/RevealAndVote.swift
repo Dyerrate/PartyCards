@@ -2,13 +2,14 @@ import GameRules
 import SwiftUI
 
 struct RevealScreen: View {
-    let view: PlayerView
+    let table: PublicTable
+    let me: PlayerID?
     let stageHeight: CGFloat
 
     var body: some View {
-        TableScene(view: view, shape: .reveal, showsPackets: false)
-        PromptSheet(prompt: view.prompt, size: 19, minimum: 17).at(113, 144, width: 164, alignment: .top)
-        if let answer = view.answers.last {
+        TableScene(table: table, me: me, shape: .reveal, showsPackets: false)
+        PromptSheet(prompt: table.prompt, size: 19, minimum: 17).at(113, 144, width: 164, alignment: .top)
+        if let answer = table.answers.last {
             ForEach(Array(answer.cards.enumerated()), id: \.element.id) { index, card in
                 let spot = Self.spots(answer.cards.count)[index]
                 FlippingCard(card: card, order: index, width: spot.width)
@@ -23,13 +24,13 @@ struct RevealScreen: View {
             }
             .at(20, 596, width: 350, alignment: .top)
             HStack {
-                Text("Answer \(answer.id + 1) of \(view.answerCount)").bodyText(bold: true)
+                Text("Answer \(answer.id + 1) of \(table.answerCount)").bodyText(bold: true)
                 Spacer()
                 progress(current: answer.id)
             }
             .at(20, stageHeight - 100, width: 350)
         } else {
-            Shuffle(count: view.answerCount).at(0, 230, width: 390, height: 240, alignment: .center)
+            Shuffle(count: table.answerCount).at(0, 230, width: 390, height: 240, alignment: .center)
         }
     }
 
@@ -45,7 +46,7 @@ struct RevealScreen: View {
     /// Seen, open now, and still to come.
     private func progress(current: Int) -> some View {
         HStack(spacing: 6) {
-            ForEach(0..<view.answerCount, id: \.self) { index in
+            ForEach(0..<table.answerCount, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 5)
                     .fill(index < current ? Color.clear : (index == current ? Palette.pink : Palette.ink))
                     .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.cream, lineWidth: 3) }
@@ -145,7 +146,7 @@ struct VoteScreen: View {
         HStack(spacing: 8) {
             Text("Voted").bodyText(bold: true)
             ForEach(view.seats.filter(\.isReady)) { seat in
-                FaceView(face: .of(seat.id, in: view), size: 32).accessibilityHidden(false)
+                PlayerFace(id: seat.id, size: 32).accessibilityHidden(false)
                     .accessibilityLabel(seat.player.name)
             }
         }

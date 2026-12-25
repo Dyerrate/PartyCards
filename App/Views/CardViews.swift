@@ -155,6 +155,19 @@ struct PromptSheet: View {
     }
 }
 
+/// The face someone plays with.
+struct PlayerFace: View {
+    let id: PlayerID
+    let size: CGFloat
+    var isFlipped = false
+    @Environment(\.seatLooks) private var looks
+
+    var body: some View {
+        FaceView(face: looks.face(of: id), size: size, isFlipped: isFlipped)
+            .opacity(looks.presence(of: id) == .here ? 1 : 0.4)
+    }
+}
+
 struct FaceView: View {
     let face: Face
     let size: CGFloat

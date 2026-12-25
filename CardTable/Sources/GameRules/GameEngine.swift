@@ -20,7 +20,7 @@ public struct GameEngine {
     private let allPrompts: [Prompt]
     private var promptPile: [Prompt] = []
     private var bestAnswer: BestAnswer?
-    private var newcomers: [Player] = []
+    private var newcomers: [(player: Player, replacing: PlayerID?)] = []
 
     // Visible to tests, never to players.
     private(set) var hands: [PlayerID: [Card]] = [:]
@@ -333,7 +333,8 @@ public struct GameEngine {
             let votes = funnyVotes[submission.id, default: 0]
             if votes > (bestAnswer?.votes ?? 0) {
                 bestAnswer = BestAnswer(
-                    prompt: round.prompt, cards: submission.cards, author: submission.author, votes: votes)
+                    prompt: round.prompt, cards: submission.cards, author: submission.author,
+                    authorName: players.first { $0.id == submission.author }?.name ?? "", votes: votes)
             }
         }
 
@@ -372,8 +373,16 @@ public struct GameEngine {
     }
 
     private mutating func startNextRound() {
-        for player in newcomers {
-            players.append(player)
+        for (player, replaced) in newcomers {
+            if let replaced, let seat = players.firstIndex(where: { $0.id == replaced }) {
+                players[seat] = player
+                scores[replaced] = nil
+                for card in hands.removeValue(forKey: replaced) ?? [] {
+                    discards[card.type, default: []].append(card)
+                }
+            } else {
+                players.append(player)
+            }
             scores[player.id] = 0
             hands[player.id] = []
         }
@@ -394,11 +403,15 @@ public struct GameEngine {
 
     // MARK: Joining and dealing again
 
-    /// Seats someone from the next round on. The dealer checks first that the deck covers them.
-    public mutating func seatNextRound(_ player: Player) {
-        guard scores[player.id] == nil, !newcomers.contains(where: { $0.id == player.id }) else { return }
-        newcomers.append(player)
+    /// Seats someone from the next round on, in an empty seat or someone else's. The dealer
+    /// checks first that the deck covers them.
+    public mutating func seatNextRound(_ player: Player, replacing other: PlayerID? = nil) {
+        guard scores[player.id] == nil, !newcomers.contains(where: { $0.player.id == player.id }) else { return }
+        newcomers.append((player, other))
     }
+
+    /// The seats that change hands when the next round starts.
+    public var seatsToBeReplaced: Set<PlayerID> { Set(newcomers.compactMap(\.replacing)) }
 
     /// The saboteur has been gone too long and hasn't played, so nobody can catch them.
     public var needsRedeal: Bool {

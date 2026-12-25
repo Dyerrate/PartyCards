@@ -73,12 +73,15 @@ public struct BestAnswer: Codable, Hashable, Sendable {
     public let prompt: Prompt
     public let cards: [Card]
     public let author: PlayerID
+    /// Kept here because the author may have left the table by the end.
+    public let authorName: String
     public let votes: Int
 
-    public init(prompt: Prompt, cards: [Card], author: PlayerID, votes: Int) {
+    public init(prompt: Prompt, cards: [Card], author: PlayerID, authorName: String, votes: Int) {
         self.prompt = prompt
         self.cards = cards
         self.author = author
+        self.authorName = authorName
         self.votes = votes
     }
 }

@@ -299,7 +299,8 @@ public final class SharedTable {
         for answer in table.answers {
             let votes = result.funnyVotes[answer.id, default: 0]
             if votes > (bestAnswer?.votes ?? 0), let author = result.authors[answer.id] {
-                bestAnswer = BestAnswer(prompt: table.prompt, cards: answer.cards, author: author, votes: votes)
+                bestAnswer = BestAnswer(prompt: table.prompt, cards: answer.cards, author: author,
+                    authorName: table.seats.first { $0.id == author }?.player.name ?? "", votes: votes)
             }
         }
     }

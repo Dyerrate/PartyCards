@@ -1,0 +1,131 @@
+import Combine
+import GroupActivities
+import SharedPlay
+import SwiftUI
+
+struct PlayTogether: GroupActivity {
+    static let activityIdentifier = (Bundle.main.bundleIdentifier ?? "partycards") + ".play"
+
+    var metadata: GroupActivityMetadata {
+        var metadata = GroupActivityMetadata()
+        metadata.title = AppIdentity.name
+        metadata.subtitle = "A card game for 4 to 8 adults"
+        metadata.type = .generic
+        return metadata
+    }
+}
+
+/// Carries messages between `SharedTable` and a SharePlay session. It holds no game rules.
+@MainActor
+final class SharePlayLink {
+    let phone: String
+    private let session: GroupSession<PlayTogether>
+    private let messenger: GroupSessionMessenger
+    private let onPhones: (Set<String>) -> Void
+    private let onMessage: (TableMessage, String) -> Void
+    private let onEnd: () -> Void
+    private var participants: [String: Participant] = [:]
+    private var watching: Set<AnyCancellable> = []
+    private var receiving: Task<Void, Never>?
+
+    init(
+        session: GroupSession<PlayTogether>, onPhones: @escaping (Set<String>) -> Void,
+        onMessage: @escaping (TableMessage, String) -> Void, onEnd: @escaping () -> Void
+    ) {
+        self.session = session
+        self.onPhones = onPhones
+        self.onMessage = onMessage
+        self.onEnd = onEnd
+        messenger = GroupSessionMessenger(session: session, deliveryMode: .reliable)
+        phone = session.localParticipant.id.uuidString
+    }
+
+    func join() {
+        session.$activeParticipants
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] active in
+                MainActor.assumeIsolated { self?.participantsChanged(active) }
+            }
+            .store(in: &watching)
+        session.$state
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] state in
+                guard case .invalidated = state else { return }
+                MainActor.assumeIsolated { self?.ended() }
+            }
+            .store(in: &watching)
+        let messages = messenger.messages(of: TableMessage.self)
+        receiving = Task { [weak self] in
+            for await (message, context) in messages {
+                self?.onMessage(message, context.source.id.uuidString)
+            }
+        }
+        session.join()
+    }
+
+    func leave() {
+        stop()
+        session.leave()
+    }
+
+    /// The completion-handler version keeps messages in the order they were sent.
+    func send(_ message: TableMessage, to destination: SharedTable.Destination) {
+        switch destination {
+        case .everyone:
+            messenger.send(message, to: .all) { _ in }
+        case .phone(let id):
+            guard let participant = participants[id] else { return }
+            messenger.send(message, to: .only(participant)) { _ in }
+        }
+    }
+
+    private func participantsChanged(_ active: Set<Participant>) {
+        let others = active.filter { $0.id != session.localParticipant.id }
+        participants = Dictionary(uniqueKeysWithValues: others.map { ($0.id.uuidString, $0) })
+        onPhones(Set(participants.keys))
+    }
+
+    private func ended() {
+        stop()
+        onEnd()
+    }
+
+    private func stop() {
+        receiving?.cancel()
+        watching = []
+    }
+}
+
+/// Starts SharePlay: at once during a FaceTime call, or by inviting people first.
+struct PlayTogetherButton: View {
+    @StateObject private var call = GroupStateObserver()
+    @State private var isInviting = false
+    @State private var hasFailed = false
+
+    var body: some View {
+        Button("Play over FaceTime") {
+            guard call.isEligibleForGroupSession else {
+                isInviting = true
+                return
+            }
+            Task {
+                do { hasFailed = try await !PlayTogether().activate() } catch { hasFailed = true }
+            }
+        }
+        .buttonStyle(ChunkyButton())
+        .sheet(isPresented: $isInviting) { InviteSheet() }
+        .alert("SharePlay didn’t start", isPresented: $hasFailed) {
+        } message: {
+            Text("Check that SharePlay is on in Settings, under FaceTime, then try again.")
+        }
+    }
+}
+
+/// Apple's own sheet for inviting people to a call.
+private struct InviteSheet: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> UIViewController {
+        (try? GroupActivitySharingController(PlayTogether())) ?? UIViewController()
+    }
+
+    func updateUIViewController(_ controller: UIViewController, context: Context) {}
+}

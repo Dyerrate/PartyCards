@@ -1,26 +1,28 @@
 import GameRules
 import SwiftUI
 
-extension PlayerView {
+extension PublicTable {
     func name(_ id: PlayerID) -> String {
-        table.seats.first { $0.id == id }?.player.name ?? id
+        seats.first { $0.id == id }?.player.name ?? ""
     }
 
-    var standings: [Seat] { table.seats.sorted { $0.score > $1.score } }
+    var standings: [Seat] { seats.sorted { $0.score > $1.score } }
 }
 
 struct UnmaskScreen: View {
     let model: GameModel
-    let view: PlayerView
+    let table: PublicTable
+    /// Nil for someone who is only watching.
+    let me: PlayerID?
     let stageHeight: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isUnmasked = false
     @State private var hasScored = false
 
     var body: some View {
-        if let result = view.result {
+        if let result = table.result {
             Spotlight(from: 215...305, to: 140...395, height: 364).opacity(isUnmasked ? 1 : 0)
-            FaceView(face: .of(result.saboteur, in: view), size: 190, isFlipped: true)
+            PlayerFace(id: result.saboteur, size: 190, isFlipped: true)
                 .offset(y: isUnmasked || reduceMotion ? 0 : 200)
                 .opacity(isUnmasked ? 1 : 0)
                 .at(188, 100)
@@ -30,7 +32,7 @@ struct UnmaskScreen: View {
             Palette.night.at(-60, 378, width: 510, height: stageHeight)
             VStack(alignment: .leading, spacing: 0) {
                 Text("The saboteur was").bodyText(18, bold: true)
-                Text(view.name(result.saboteur))
+                Text(table.name(result.saboteur))
                     .display(74, minimum: 34)
                     .lineLimit(1)
                     .opacity(isUnmasked ? 1 : 0)
@@ -41,16 +43,24 @@ struct UnmaskScreen: View {
                 Text(verdict(result)).bodyText(17, bold: true).multilineTextAlignment(.center)
                 ScrollView {
                     VStack(spacing: 0) {
-                        ForEach(view.standings) { seat in row(seat, result) }
+                        ForEach(table.standings) { seat in row(seat, result) }
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
             .opacity(isUnmasked ? 1 : 0)
             .at(20, 392, width: 350, height: stageHeight - 504, alignment: .top)
-            Button(view.round == view.rounds ? "Final scores" : "Next round") { model.skipWait() }
-                .buttonStyle(ChunkyButton())
-                .at(20, stageHeight - 100, width: 350)
+            // Nobody can hurry the others along in a shared game.
+            Group {
+                if model.isShared {
+                    Text(table.round == table.rounds ? "Final scores are coming up" : "Next round is coming up")
+                        .bodyText(bold: true)
+                } else {
+                    Button(table.round == table.rounds ? "Final scores" : "Next round") { model.skipWait() }
+                        .buttonStyle(ChunkyButton())
+                }
+            }
+                .at(20, stageHeight - 100, width: 350, alignment: .top)
                 .sensoryFeedback(.impact(weight: .heavy), trigger: isUnmasked)
                 .sensoryFeedback(.success, trigger: hasScored)
                 .task {
@@ -60,13 +70,13 @@ struct UnmaskScreen: View {
                         isUnmasked = true
                     }
                     try? await Task.sleep(for: .milliseconds(500))
-                    hasScored = (result.points[view.me]?.total ?? 0) > 0
+                    hasScored = (me.flatMap { result.points[$0] }?.total ?? 0) > 0
                 }
         }
     }
 
     @ViewBuilder private func answer(_ result: RoundResult) -> some View {
-        if let answer = view.answers.first(where: { result.authors[$0.id] == result.saboteur }) {
+        if let answer = table.answers.first(where: { result.authors[$0.id] == result.saboteur }) {
             HStack(spacing: 10) {
                 ForEach(Array(answer.cards.enumerated()), id: \.element.id) { index, card in
                     CardTile(
@@ -79,16 +89,16 @@ struct UnmaskScreen: View {
     }
 
     private func verdict(_ result: RoundResult) -> String {
-        let caught = result.spottedBy.count, others = view.seats.count - 1
+        let caught = result.spottedBy.count, others = table.seats.count - 1
         guard result.saboteurEscaped else { return "\(caught) of \(others) caught it. No escape this time." }
         let count = caught == 0 ? "Nobody caught it." : "Only \(caught) of \(others) caught it."
-        return count + (result.saboteur == view.me ? " You escape!" : " \(view.name(result.saboteur)) escapes!")
+        return count + (result.saboteur == me ? " You escape!" : " \(table.name(result.saboteur)) escapes!")
     }
 
-    private func row(_ seat: PlayerView.Seat, _ result: RoundResult) -> some View {
+    private func row(_ seat: PublicTable.Seat, _ result: RoundResult) -> some View {
         let points = result.points[seat.id]?.total ?? 0
         return HStack(spacing: 8) {
-            FaceView(face: .of(seat.id, in: view), size: 32)
+            PlayerFace(id: seat.id, size: 32)
             Text(seat.player.name).display(20, minimum: 15).lineLimit(1)
             Text(reasons(seat.id, result)).bodyText(14).lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
@@ -112,12 +122,14 @@ struct UnmaskScreen: View {
 
 struct FinalScreen: View {
     let model: GameModel
-    let view: PlayerView
+    let table: PublicTable
+    /// Nil for someone who is only watching.
+    let me: PlayerID?
     let stageHeight: CGFloat
 
     private var headline: String {
-        if view.winners == [view.me] { return "You win" }
-        let names = view.winners.map { view.name($0) }
+        if let me, table.winners == [me] { return "You win" }
+        let names = table.winners.map { table.name($0) }
         return names.count == 1 ? "\(names[0]) wins" : names.formatted(.list(type: .and)) + " share it"
     }
 
@@ -127,19 +139,19 @@ struct FinalScreen: View {
                 .display(58, minimum: 26)
                 .lineLimit(2)
                 .accessibilityAddTraits(.isHeader)
-            Text("\(view.standings.first?.score ?? 0) points and nobody’s respect").bodyText(17)
+            Text("\(table.standings.first?.score ?? 0) points and nobody’s respect").bodyText(17)
         }
         .multilineTextAlignment(.center)
         .at(20, 0, width: 350, height: 96, alignment: .top)
         winners.at(0, 100, width: 390, height: 190, alignment: .bottom)
         TableTop(shape: TableShape(center: CGPoint(x: 195, y: 334), radius: CGSize(width: 250, height: 110)))
         Palette.room.at(-60, 396, width: 510, height: stageHeight)
-        if let best = view.bestAnswer { bestAnswer(best).at(30, 266, width: 330, alignment: .top) }
+        if let best = table.bestAnswer { bestAnswer(best).at(30, 266, width: 330, alignment: .top) }
         ScrollView {
             VStack(spacing: 0) {
-                ForEach(view.standings.filter { !view.winners.contains($0.id) }) { seat in
+                ForEach(table.standings.filter { !table.winners.contains($0.id) }) { seat in
                     HStack(spacing: 10) {
-                        FaceView(face: .of(seat.id, in: view), size: 31)
+                        PlayerFace(id: seat.id, size: 31)
                         Text(seat.player.name)
                         Spacer()
                         Text("\(seat.score)")
@@ -153,7 +165,7 @@ struct FinalScreen: View {
         .scrollBounceBehavior(.basedOnSize)
         .at(28, 452, width: 334, height: stageHeight - 604)
         VStack(spacing: 4) {
-            Button("Play again") { model.start() }.buttonStyle(ChunkyButton())
+            Button("Play again") { model.playAgain() }.buttonStyle(ChunkyButton())
             Button { model.quit() } label: {
                 Text("Finish").bodyText(bold: true).frame(maxWidth: .infinity, minHeight: 44)
             }
@@ -163,10 +175,10 @@ struct FinalScreen: View {
 
     /// Everyone who shares the win, each with a crown.
     private var winners: some View {
-        let size: CGFloat = view.winners.count == 1 ? 170 : max(60, 330 / CGFloat(view.winners.count))
+        let size: CGFloat = table.winners.count == 1 ? 170 : max(60, 330 / CGFloat(table.winners.count))
         return HStack(spacing: 4) {
-            ForEach(view.winners, id: \.self) { id in
-                FaceView(face: .of(id, in: view), size: size)
+            ForEach(table.winners, id: \.self) { id in
+                PlayerFace(id: id, size: size)
                     .overlay(alignment: .top) {
                         Crown().fill(Color(hex: 0xFFC42E))
                             .frame(width: size * 0.47, height: size * 0.3)
@@ -183,7 +195,7 @@ struct FinalScreen: View {
             FlowLayout(spacing: 5) {
                 ForEach(best.cards) { CardChip(card: $0, size: 20) }
             }
-            Text("Funniest answer of the night, by \(best.author == view.me ? "you" : view.name(best.author))")
+            Text("Funniest answer of the night, by \(best.author == me ? "you" : best.authorName)")
                 .bodyText(14)
         }
         .foregroundStyle(Palette.ink)

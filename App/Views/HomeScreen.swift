@@ -39,14 +39,15 @@ struct HomeScreen: View {
             Image("art-casserole").resizable().scaledToFit()
                 .accessibilityHidden(true)
                 .at(95, 400, width: 200, height: 130)
-            controls.at(20, height - 212, width: 350, alignment: .top)
+            controls.at(20, height - 264, width: 350, alignment: .top)
         }
         .foregroundStyle(Palette.cream)
         .background(Palette.room.ignoresSafeArea())
     }
 
     private var controls: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
+            PlayTogetherButton()
             if let range = model.opponentRange {
                 Stepper(value: $model.opponents, in: range) {
                     Text("You and \(model.opponents) simulated players").bodyText(bold: true)
@@ -55,7 +56,7 @@ struct HomeScreen: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
                 .solid(Palette.cream, edge: Palette.creamEdge, in: Corners.row)
-                Button("Start a game") { model.start() }.buttonStyle(ChunkyButton())
+                Button("Play on this phone") { model.start() }.buttonStyle(ChunkyButton(isPrimary: false))
             }
             if let error = model.startError { Text(error).bodyText(bold: true) }
             Text("For adults. 4 to 8 players, about 10 minutes.").bodyText(15)

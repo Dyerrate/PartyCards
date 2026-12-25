@@ -6,13 +6,14 @@
 	objects = {
 		A10000000000000000000017 = {isa = PBXBuildFile; productRef = A10000000000000000000015; };
 		A10000000000000000000018 = {isa = PBXBuildFile; productRef = A10000000000000000000016; };
+		A1000000000000000000001A = {isa = PBXBuildFile; productRef = A10000000000000000000019; };
 		A10000000000000000000004 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PartyCards.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000007 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Game.xcconfig; sourceTree = "<group>"; };
 		A10000000000000000000005 = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
 		A10000000000000000000002 = {isa = PBXGroup; children = (A10000000000000000000005, A10000000000000000000007, A10000000000000000000003, ); sourceTree = "<group>"; };
 		A10000000000000000000003 = {isa = PBXGroup; children = (A10000000000000000000004, ); name = Products; sourceTree = "<group>"; };
 		A10000000000000000000008 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		A10000000000000000000009 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000017, A10000000000000000000018, ); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000000009 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000017, A10000000000000000000018, A1000000000000000000001A, ); runOnlyForDeploymentPostprocessing = 0; };
 		A1000000000000000000000A = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A1000000000000000000000B = {
 			isa = PBXNativeTarget;
@@ -22,7 +23,7 @@
 			dependencies = ();
 			fileSystemSynchronizedGroups = (A10000000000000000000005, );
 			name = PartyCards;
-			packageProductDependencies = (A10000000000000000000015, A10000000000000000000016, );
+			packageProductDependencies = (A10000000000000000000015, A10000000000000000000016, A10000000000000000000019, );
 			productName = PartyCards;
 			productReference = A10000000000000000000004;
 			productType = "com.apple.product-type.application";
@@ -51,6 +52,7 @@
 		A10000000000000000000014 = {isa = XCLocalSwiftPackageReference; relativePath = CardTable; };
 		A10000000000000000000015 = {isa = XCSwiftPackageProductDependency; productName = GameRules; };
 		A10000000000000000000016 = {isa = XCSwiftPackageProductDependency; productName = LocalPlay; };
+		A10000000000000000000019 = {isa = XCSwiftPackageProductDependency; productName = SharedPlay; };
 	};
 	rootObject = A10000000000000000000001;
 }

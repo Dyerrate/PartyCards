@@ -3,34 +3,45 @@ import SwiftUI
 
 struct GameScreen: View {
     let model: GameModel
-    let view: PlayerView
+    let table: PublicTable
+    /// Nil for someone who is only watching.
+    let hand: PlayerView?
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var confirmsLeaving = false
 
-    private var isLandscape: Bool { view.phase == .build && verticalSizeClass == .compact }
+    private var isLandscape: Bool { table.phase == .build && hand != nil && !isStopped && verticalSizeClass == .compact }
+
+    /// Something is holding the game up, so its own screen is put aside.
+    private var isStopped: Bool { model.isWaitingForDealer || model.notice != nil }
 
     /// The room goes dark for anything about the saboteur.
     private var isNight: Bool {
-        switch view.phase {
-        case .role, .unmask: true
-        case .vote: view.myFunniestVote != nil
+        if isStopped { return false }
+        return switch table.phase {
+        case .role: hand != nil
+        case .unmask: true
+        case .vote: hand?.myFunniestVote != nil
         case .prompt, .build, .reveal, .finished: false
         }
     }
 
     var body: some View {
         Group {
-            if isLandscape {
+            if isLandscape, let hand {
                 Stage(width: 844, height: 390) { _ in
-                    BuildScreen(model: model, view: view, isLandscape: true, stageHeight: 390)
+                    BuildScreen(model: model, view: hand, isLandscape: true, stageHeight: 390)
                     timer.at(59, 10, width: 250)
                 }
                 .ignoresSafeArea()
             } else {
                 // The artboards' 844 less the 56 above the timer.
                 Stage(width: 390, height: 788) { height in
-                    phaseContent(height)
-                    if view.phase != .finished { timer.at(20, 0, width: 350) }
+                    if isStopped {
+                        StoppedScreen(model: model, table: table, me: hand?.me, stageHeight: height)
+                    } else {
+                        phaseContent(height)
+                    }
+                    if table.phase != .finished { timer.at(20, 0, width: 350) }
                 }
                 .ignoresSafeArea(edges: .bottom)
             }
@@ -38,33 +49,43 @@ struct GameScreen: View {
         .foregroundStyle(Palette.cream)
         .background((isNight ? Palette.night : Palette.room).ignoresSafeArea())
         .sensoryFeedback(.impact(weight: .light), trigger: model.secondsLeft) { _, seconds in
-            guard view.phase == .build || view.phase == .vote, let seconds else { return false }
+            guard hand != nil, !isStopped, table.phase == .build || table.phase == .vote, let seconds else { return false }
             return (1...5).contains(seconds)
         }
         .confirmationDialog("Leave this game?", isPresented: $confirmsLeaving, titleVisibility: .visible) {
             Button("Leave game", role: .destructive) { model.quit() }
         }
-        .onChange(of: view.phase, initial: true) { _, phase in
-            AppDelegate.allowLandscape(phase == .build)
+        .onChange(of: table.phase, initial: true) { _, phase in
+            AppDelegate.allowLandscape(phase == .build && hand != nil)
         }
         .onDisappear { AppDelegate.allowLandscape(false) }
     }
 
     @ViewBuilder private func phaseContent(_ height: CGFloat) -> some View {
-        switch view.phase {
-        case .role: RoleScreen(model: model, view: view, stageHeight: height)
-        case .prompt: PromptScreen(view: view, stageHeight: height)
-        case .build: BuildScreen(model: model, view: view, isLandscape: false, stageHeight: height)
-        case .reveal: RevealScreen(view: view, stageHeight: height)
-        case .vote: VoteScreen(model: model, view: view, stageHeight: height)
-        case .unmask: UnmaskScreen(model: model, view: view, stageHeight: height)
-        case .finished: FinalScreen(model: model, view: view, stageHeight: height)
+        let me = hand?.me
+        switch table.phase {
+        case .reveal: RevealScreen(table: table, me: me, stageHeight: height)
+        case .unmask: UnmaskScreen(model: model, table: table, me: me, stageHeight: height)
+        case .finished: FinalScreen(model: model, table: table, me: me, stageHeight: height)
+        case .role, .prompt, .build, .vote:
+            if let hand {
+                switch table.phase {
+                case .role: RoleScreen(model: model, view: hand, stageHeight: height)
+                case .prompt: PromptScreen(view: hand, stageHeight: height)
+                case .vote: VoteScreen(model: model, view: hand, stageHeight: height)
+                default: BuildScreen(model: model, view: hand, isLandscape: false, stageHeight: height)
+                }
+            } else {
+                WatchingScreen(
+                    table: table, place: model.people.first { $0.id == model.playerID }?.place, stageHeight: height)
+            }
         }
     }
 
     private var phaseName: String {
-        switch view.phase {
-        case .role: "Your role"
+        if isStopped { return model.notice == .misdeal ? "Dealing" : "Paused" }
+        return switch table.phase {
+        case .role: hand == nil ? "Roles" : "Your role"
         case .prompt: "Prompt"
         case .build: "Build"
         case .reveal: "Reveal"
@@ -78,12 +99,12 @@ struct GameScreen: View {
         let seconds = model.secondsLeft ?? 0
         return VStack(spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
-                Text("\(phaseName), \(seconds)s").display(20)
+                Text(isStopped ? phaseName : "\(phaseName), \(seconds)s").display(20)
                 Spacer()
                 Menu {
                     Button("Leave game", role: .destructive) { confirmsLeaving = true }
                 } label: {
-                    Text("Round \(view.round) of \(view.rounds)" + (view.pointsMultiplier > 1 ? ", double" : ""))
+                    Text("Round \(table.round) of \(table.rounds)" + (table.pointsMultiplier > 1 ? ", double" : ""))
                         .bodyText(bold: true)
                         .foregroundStyle(Palette.cream)
                 }
@@ -149,7 +170,7 @@ struct RoleScreen: View {
         }
         .multilineTextAlignment(.center)
         .at(24, 50, width: 342, alignment: .top)
-        FaceView(face: .of(view.me, in: view), size: 210).at(90, 234)
+        PlayerFace(id: view.me, size: 210).at(90, 234)
         TableTop(
             shape: TableShape(center: CGPoint(x: 195, y: 584), radius: CGSize(width: 270, height: 150)),
             wood: .night)
@@ -191,7 +212,7 @@ struct PromptScreen: View {
     let stageHeight: CGFloat
 
     var body: some View {
-        TableScene(view: view)
+        TableScene(table: view.table, me: view.me)
         PromptSheet(prompt: view.prompt, size: 36, minimum: 28, tilt: -2)
             .at(78, 166, width: 234, alignment: .top)
         CoverableHand(view: view, isLandscape: false, stageHeight: stageHeight)
@@ -248,7 +269,7 @@ struct BuildScreen: View {
 
     var body: some View {
         Group {
-            TableScene(view: view, shape: isLandscape ? .landscape : .play)
+            TableScene(table: view.table, me: view.me, shape: isLandscape ? .landscape : .play)
             if isLandscape {
                 PromptSheet(prompt: view.prompt, size: 20, minimum: 16).at(62, 122, width: 184, alignment: .top)
                 spots.at(260, 122, width: 314)

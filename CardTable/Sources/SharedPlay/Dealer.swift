@@ -31,7 +31,7 @@ final class Dealer {
     /// Everyone in order of arrival. Decides seats in the lobby.
     private var order: [PlayerID]
     private var givenFaces: [PlayerID: String]
-    private var simulatedIDs: Set<PlayerID> = []
+    private var bots: Set<PlayerID> = []
 
     /// Counts only while this phone is awake, so other players don't time out while it sleeps.
     private var time: TimeInterval = 0
@@ -77,7 +77,9 @@ final class Dealer {
             chooseFace(for: profile.id, wanted: profile.face)
         }
         if let engine, !engine.players.contains(where: { $0.id == profile.id }), place(of: profile.id) == .nextRound {
-            self.engine?.seatNextRound(player(profile.id))
+            // A friend takes a bot's seat if there is one.
+            let bot = engine.players.map(\.id).last { bots.contains($0) && !engine.seatsToBeReplaced.contains($0) }
+            self.engine?.seatNextRound(player(profile.id), replacing: bot)
         }
     }
 
@@ -87,6 +89,8 @@ final class Dealer {
     }
 
     private func chooseFace(for id: PlayerID, wanted: String?) {
+        // In the lobby a bot gives way to a person who wants its face.
+        if engine == nil, let bot = bots.first(where: { givenFaces[$0] == wanted }) { forget(bot) }
         let taken = Set(givenFaces.filter { $0.key != id }.values)
         if let wanted, faces.contains(wanted), !taken.contains(wanted) {
             givenFaces[id] = wanted
@@ -95,7 +99,10 @@ final class Dealer {
         }
     }
 
-    private func player(_ id: PlayerID) -> Player { Player(id: id, name: profiles[id]?.name ?? "") }
+    private func player(_ id: PlayerID) -> Player {
+        let name = profiles[id]?.name ?? ""
+        return Player(id: id, name: bots.contains(id) ? name : String(name.prefix(Profile.longestName)))
+    }
 
     private func presence(of id: PlayerID) -> Person.Presence {
         guard let dropped = droppedAt[id] else { return .here }
@@ -109,7 +116,8 @@ final class Dealer {
         }
         if engine.players.contains(where: { $0.id == id }) { return .seated }
         let waiting = order.filter { other in !engine.players.contains { $0.id == other } }
-        let isRoom = engine.players.count + (waiting.firstIndex(of: id) ?? 0) < capacity
+        let friends = engine.players.count { !bots.contains($0.id) }
+        let isRoom = friends + (waiting.firstIndex(of: id) ?? 0) < capacity
         guard isRoom else { return .tableFull }
         let table = engine.publicTable
         return table.round < table.rounds ? .nextRound : .nextGame
@@ -121,7 +129,7 @@ final class Dealer {
         return (seated + watching).map { id in
             Person(
                 id: id, name: profiles[id]?.name ?? "", face: givenFaces[id] ?? faces[0],
-                isSimulated: simulatedIDs.contains(id), presence: presence(of: id), place: place(of: id))
+                isSimulated: bots.contains(id), presence: presence(of: id), place: place(of: id))
         }
     }
 
@@ -129,13 +137,13 @@ final class Dealer {
 
     /// Keeps the right number of simulated players in the lobby.
     private func arrangeLobby() {
-        let leavers = order.filter { !simulatedIDs.contains($0) && droppedAt[$0] != nil }
+        let leavers = order.filter { !bots.contains($0) && droppedAt[$0] != nil }
         for id in leavers { forget(id) }
-        let humans = order.count { !simulatedIDs.contains($0) }
+        let humans = order.count { !bots.contains($0) }
         let wanted = fillsEmptySeats ? max(0, min(patience.filledSeats, capacity) - humans) : 0
-        let current = order.filter { simulatedIDs.contains($0) }
+        let current = order.filter { bots.contains($0) }
         for id in current.dropFirst(wanted) { forget(id) }
-        addSimulatedPlayers(wanted - current.count)
+        addBots(wanted - current.count)
     }
 
     private func forget(_ id: PlayerID) {
@@ -144,21 +152,21 @@ final class Dealer {
         givenFaces[id] = nil
         lastSeen[id] = nil
         droppedAt[id] = nil
-        simulatedIDs.remove(id)
+        bots.remove(id)
     }
 
     @discardableResult
-    private func addSimulatedPlayers(_ count: Int) -> [PlayerID] {
+    private func addBots(_ count: Int) -> [PlayerID] {
         guard count > 0 else { return [] }
-        let free = LocalGame.names.map { ("simulated-\($0.lowercased())", $0) }
-            .filter { profiles[$0.0] == nil }.prefix(count)
-        for (id, name) in free {
-            simulatedIDs.insert(id)
+        let taken = Set(givenFaces.values)
+        return faces.filter { !taken.contains($0) }.prefix(count).map { face in
+            let id = "bot-\(face)"
+            bots.insert(id)
             order.append(id)
-            profiles[id] = Profile(id: id, name: name, face: nil)
-            chooseFace(for: id, wanted: nil)
+            givenFaces[id] = face
+            profiles[id] = Profile(botID: id, name: "Bot \(face.capitalized)", face: face)
+            return id
         }
-        return free.map(\.0)
     }
 
     private var canStart: Bool { engine == nil && order.prefix(capacity).count >= rules.players.lowerBound }
@@ -177,7 +185,7 @@ final class Dealer {
             engine = try? GameEngine(
                 players: players, deck: deck, rules: rules, clock: gameClock,
                 random: SeededRandom(seed: random.next()))
-            resetSimulatedPlayers()
+            resetBots()
         case .fillEmptySeats(let fill):
             guard engine == nil else { return }
             fillsEmptySeats = fill
@@ -191,8 +199,8 @@ final class Dealer {
         }
     }
 
-    private func resetSimulatedPlayers() {
-        simulated = (engine?.players ?? []).filter { simulatedIDs.contains($0.id) }.map { .init(id: $0.id) }
+    private func resetBots() {
+        simulated = (engine?.players ?? []).filter { bots.contains($0.id) }.map { .init(id: $0.id) }
     }
 
     // MARK: Time
@@ -202,7 +210,7 @@ final class Dealer {
     func step(by seconds: TimeInterval) {
         time += seconds
         lastSeen[me] = time
-        for id in order where !simulatedIDs.contains(id) {
+        for id in order where !bots.contains(id) {
             if droppedAt[id] == nil, time - lastSeen[id, default: time] > patience.silence {
                 droppedAt[id] = lastSeen[id]
             }
@@ -217,7 +225,7 @@ final class Dealer {
         }
         if engine!.needsRedeal {
             engine!.dealAgain()
-            resetSimulatedPlayers()
+            resetBots()
             misdealLeft = patience.misdeal
             return
         }
@@ -227,6 +235,8 @@ final class Dealer {
 
         gameClock.advance(by: seconds)
         engine!.advance()
+        // Bots whose seats a friend has taken.
+        for bot in bots where !engine!.players.contains(where: { $0.id == bot }) { forget(bot) }
         for index in simulated.indices {
             let id = simulated[index].id
             guard let view = try? engine!.view(for: id) else { continue }
@@ -264,10 +274,11 @@ final class Dealer {
         fillsEmptySeats = old.snapshot.fillsEmptySeats
         order = old.snapshot.people.map(\.id)
         for person in old.snapshot.people {
-            profiles[person.id] = profiles[person.id] ?? Profile(id: person.id, name: person.name, face: person.face)
+            profiles[person.id] = profiles[person.id]
+                ?? Profile(botID: person.id, name: person.name, face: person.face)
             givenFaces[person.id] = person.face
             if person.isSimulated {
-                simulatedIDs.insert(person.id)
+                bots.insert(person.id)
             } else if person.id == me || old.alive.contains(person.id) {
                 lastSeen[person.id] = time
             } else {
@@ -282,7 +293,7 @@ final class Dealer {
         let gone = Set(seats.map(\.id).filter { presence(of: $0) == .gone })
         if fillsEmptySeats {
             let short = rules.players.lowerBound - (seats.count - gone.count)
-            seats += addSimulatedPlayers(min(short, capacity - seats.count)).map(player)
+            seats += addBots(min(short, capacity - seats.count)).map(player)
         }
         let roundIsOver = table.phase == .unmask || table.phase == .finished
         let gameIsOver = roundIsOver && table.round == table.rounds
@@ -294,7 +305,7 @@ final class Dealer {
         engine = try? GameEngine(
             players: seats, deck: deck, rules: rules, clock: gameClock,
             random: SeededRandom(seed: random.next()), resuming: saved)
-        resetSimulatedPlayers()
+        resetBots()
         if !roundIsOver { misdealLeft = patience.misdeal }
     }
 }

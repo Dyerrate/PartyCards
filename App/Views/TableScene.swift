@@ -1,4 +1,5 @@
 import GameRules
+import SharedPlay
 import SwiftUI
 
 /// The table as an ellipse on the stage, with the arc the other players sit along.
@@ -50,26 +51,30 @@ struct TableTop: View {
 
 /// The table from your own seat, with everyone else round the far side in seat order.
 struct TableScene: View {
-    let view: PlayerView
+    let table: PublicTable
+    /// Nil for someone who is only watching.
+    let me: PlayerID?
     var shape = TableShape.play
     /// Answers on the table beside the seats. Every packet is the same.
     var showsPackets = true
 
+    @Environment(\.seatLooks) private var looks
+
     private struct Place: Identifiable {
         let id: PlayerID
         let name: String
-        let face: Face
+        let presence: Person.Presence
         let hasPlayed: Bool
         let position: CGPoint
         let sine: Double
         let index: Int
     }
 
-    private var headSize: CGFloat { shape.isLandscape ? 50 : (view.seats.count > 6 ? 54 : 62) }
+    private var headSize: CGFloat { shape.isLandscape ? 50 : (table.seats.count > 6 ? 54 : 62) }
 
     private var places: [Place] {
-        let mine = view.seats.firstIndex { $0.id == view.me } ?? 0
-        let others = view.seats[(mine + 1)...] + view.seats[..<mine]
+        let mine = table.seats.firstIndex { $0.id == me }
+        let others = mine.map { Array(table.seats[($0 + 1)...] + table.seats[..<$0]) } ?? table.seats
         let steps = Double(max(1, others.count - 1))
         return others.enumerated().map { index, seat in
             let degrees = shape.seats.from + (shape.seats.to - shape.seats.from) * Double(index) / steps
@@ -77,7 +82,7 @@ struct TableScene: View {
             let x = shape.center.x + shape.radius.width * 1.02 * cosine
             let y = shape.center.y - shape.radius.height * sine - (sine > 0.2 ? 10 : 0)
             return Place(
-                id: seat.id, name: seat.player.name, face: .of(seat.id, in: view), hasPlayed: seat.isReady,
+                id: seat.id, name: seat.player.name, presence: looks.presence(of: seat.id), hasPlayed: seat.isReady,
                 position: CGPoint(x: min(max(x, headSize / 2 + 1), shape.stageWidth - headSize / 2 - 1), y: y),
                 sine: sine, index: index)
         }
@@ -109,13 +114,14 @@ struct TableScene: View {
     }
 
     private func head(_ place: Place) -> some View {
-        FaceView(face: place.face, size: headSize, isFlipped: place.position.x > shape.center.x + 20)
+        PlayerFace(id: place.id, size: headSize, isFlipped: place.position.x > shape.center.x + 20)
             .position(x: place.position.x, y: place.position.y - 6 + headSize * 0.04)
     }
 
     /// Seven backs, whatever the player holds, so the fan can't give away what they played.
     private func label(_ place: Place) -> some View {
-        ZStack {
+        let isBackSoon = place.presence == .backSoon
+        return ZStack {
             ForEach(0..<7, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 2.5)
                     .fill(Palette.ink)
@@ -123,25 +129,26 @@ struct TableScene: View {
                     .frame(width: 12, height: 18)
                     .rotationEffect(.degrees(Double(index - 3) * 13), anchor: UnitPoint(x: 0.5, y: 1.6))
             }
-            Text(place.name)
+            Text(isBackSoon ? "Back soon" : place.name)
                 .font(Fonts.interface(13, weight: 800))
-                .foregroundStyle(Palette.cream)
+                .foregroundStyle(isBackSoon ? Palette.ink : Palette.cream)
                 .lineLimit(1)
                 .padding(.horizontal, 8)
                 .frame(height: 20)
-                .background(Palette.ink, in: Capsule())
+                .background(isBackSoon ? Palette.cream : Palette.ink, in: Capsule())
                 .offset(y: 15)
         }
         .position(x: place.position.x, y: place.position.y + headSize / 2 - 13)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(place.hasPlayed && showsPackets ? "\(place.name), finished" : place.name)
+        .accessibilityLabel(place.name)
+        .accessibilityValue(isBackSoon ? "Back soon" : (place.hasPlayed && showsPackets ? "Finished" : ""))
     }
 
     private func packetPosition(_ place: Place) -> CGPoint {
         let x = place.position.x, y = place.position.y, half = headSize / 2
         let isLeft = x <= shape.center.x + 20
         let side: CGFloat = isLeft ? 1 : -1
-        if view.seats.count > 6 {
+        if table.seats.count > 6 {
             return CGPoint(x: isLeft ? x + half + 3 : x - half - 3, y: y - 9)
         }
         if shape.isLandscape || place.sine > 0.95 { return CGPoint(x: x + half + 11, y: y + 9) }
