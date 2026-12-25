@@ -1,0 +1,7 @@
+// The game's name lives here and nowhere else. "Redacted" is a working title.
+GAME_NAME = Redacted
+
+// Placeholder. Change it to an identifier you own before running on a real iPhone.
+PRODUCT_BUNDLE_IDENTIFIER = com.example.partycards
+
+INFOPLIST_KEY_CFBundleDisplayName = $(GAME_NAME)

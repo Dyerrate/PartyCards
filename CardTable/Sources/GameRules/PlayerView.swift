@@ -1,0 +1,135 @@
+import Foundation
+
+public typealias PlayerID = String
+public typealias AnswerID = Int
+
+public struct Player: Codable, Hashable, Identifiable, Sendable {
+    public let id: PlayerID
+    public let name: String
+
+    public init(id: PlayerID, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+public enum Phase: String, Codable, CaseIterable, Sendable {
+    case role, prompt, build, reveal, vote, unmask, finished
+}
+
+/// Everything a player can ask the host to do.
+public enum PlayerAction: Codable, Hashable, Sendable {
+    /// Done with the role screen.
+    case ready
+    case place(cardID: String)
+    case takeBack(cardID: String)
+    case lockIn
+    case voteFunniest(AnswerID)
+    case voteSaboteur(AnswerID)
+}
+
+public enum RuleViolation: Error, Equatable, Sendable {
+    case unknownPlayer
+    case wrongPhase
+    case cardNotInHand
+    case cardNotOnTable
+    case tooManyCards
+    case notEnoughCards
+    case mustPlayPlantedCard
+    case alreadyLockedIn
+    case noSuchAnswer
+    case cannotPickOwnAnswer
+}
+
+public enum SetupError: Error, Equatable, Sendable {
+    case playerCount(allowed: ClosedRange<Int>)
+    case duplicatePlayers
+    case noPrompts
+    case unknownForcedSaboteur
+    case notEnoughCards(CardType)
+}
+
+/// An answer on the table. The number says nothing about who wrote it.
+public struct Answer: Codable, Hashable, Identifiable, Sendable {
+    public let id: AnswerID
+    public let cards: [Card]
+}
+
+public struct PointsEarned: Codable, Hashable, Sendable {
+    public var funny = 0
+    public var spotting = 0
+    public var escaping = 0
+    public var total: Int { funny + spotting + escaping }
+
+    public init(funny: Int = 0, spotting: Int = 0, escaping: Int = 0) {
+        self.funny = funny
+        self.spotting = spotting
+        self.escaping = escaping
+    }
+}
+
+/// The answer with the most “funniest” votes in the whole game.
+public struct BestAnswer: Codable, Hashable, Sendable {
+    public let prompt: Prompt
+    public let cards: [Card]
+    public let author: PlayerID
+    public let votes: Int
+}
+
+/// What everyone learns at the unmask.
+public struct RoundResult: Codable, Hashable, Sendable {
+    public let round: Int
+    public let saboteur: PlayerID
+    public let plantedCard: Card
+    public let saboteurEscaped: Bool
+    /// The players who picked the saboteur, leaving out the saboteur's own decoy.
+    public let spottedBy: [PlayerID]
+    public let authors: [AnswerID: PlayerID]
+    public let funnyVotes: [AnswerID: Int]
+    public let points: [PlayerID: PointsEarned]
+}
+
+/// What one player is allowed to know. This is the only thing that leaves the host,
+/// so a secret that isn't on this type, or is only here for its owner, can't leak.
+public struct PlayerView: Codable, Hashable, Sendable {
+    public struct Seat: Codable, Hashable, Identifiable, Sendable {
+        public let player: Player
+        public let score: Int
+        /// Done with the role screen, locked in while building, or both votes cast while voting.
+        public let isReady: Bool
+        public var id: PlayerID { player.id }
+    }
+
+    public let me: PlayerID
+    public let phase: Phase
+    public let round: Int
+    public let rounds: Int
+    public let pointsMultiplier: Int
+    public let prompt: Prompt
+    public let seats: [Seat]
+
+    // Private to this player.
+    public let hand: [Card]
+    public let onTable: [Card]
+    public let isLockedIn: Bool
+    public let isSaboteur: Bool
+    /// Everyone has one marked card. It is planted for the saboteur and harmless otherwise.
+    public let markedCard: Card
+    public let myAnswer: AnswerID?
+    public let myFunniestVote: AnswerID?
+    public let mySaboteurVote: AnswerID?
+
+    /// The answers flipped so far.
+    public let answers: [Answer]
+    public let answerCount: Int
+
+    /// Set during the unmask and after the game.
+    public let result: RoundResult?
+    /// Set once the game is over. More than one player means a shared win.
+    public let winners: [PlayerID]
+    /// Set once the game is over, unless nobody got a single vote. The earliest wins a tie.
+    public let bestAnswer: BestAnswer?
+
+    /// The card this player has to include in their answer, if any.
+    public var requiredCard: Card? { isSaboteur ? markedCard : nil }
+}
