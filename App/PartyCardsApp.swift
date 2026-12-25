@@ -18,6 +18,8 @@ struct PartyCardsApp: App {
 
 struct RootView: View {
     let model: GameModel
+    @Environment(\.isSceneCaptured) private var isSceneCaptured
+    @State private var showsHandAnyway = false
 
     var body: some View {
         Group {
@@ -28,6 +30,9 @@ struct RootView: View {
                 HomeScreen(model: model)
             }
         }
+        .environment(\.captureOverride, $showsHandAnyway)
+        // The choice lasts until the capture ends.
+        .onChange(of: isSceneCaptured) { _, _ in showsHandAnyway = false }
         // The palette is fixed, so light and dark mode look the same.
         .environment(\.colorScheme, .light)
     }

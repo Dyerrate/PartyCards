@@ -24,7 +24,7 @@ How many cards a player has put down is never shown, because it would match them
 ## Limits to design around
 - The host phone holds every secret in memory. This suits friends, not competitive play.
 - SharePlay allows up to 33 people and can't be capped. Extra people need a watch-only view.
-- If the host leaves, the game ends in version one. Moving the host means giving another phone every secret.
+- If the host's phone drops, every phone freezes its timers for up to 15 seconds. After that another phone takes over, keeps the public scores and redeals, so no secrets are handed over. Each phone has to notice a silent host itself, for example with a regular heartbeat.
 - Screen sharing or mirroring shows the hand. Plan: cover the cards while the screen is being captured.
 - If the host's app goes to the background it may stop. This has to be tested on real phones.
 - Needs the Group Activities entitlement, and two or more real iPhones to test.

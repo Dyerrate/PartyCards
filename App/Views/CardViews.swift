@@ -20,10 +20,10 @@ struct MarkChip: View {
 
     var body: some View {
         Text(isPlanted ? "Planted" : "Harmless")
-            .font(Archivo.font(size: 14, weight: 700, width: 100))
-            .foregroundStyle(Palette.paper)
-            .frame(width: Metrics.chipWidth, height: 23)
-            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 3))
+            .font(Fonts.interface(14, weight: 800))
+            .foregroundStyle(.white)
+            .frame(width: 74, height: 22)
+            .background(Palette.ink, in: RoundedRectangle(cornerRadius: 7))
     }
 }
 
@@ -53,93 +53,119 @@ extension View {
     }
 }
 
-/// An upright card: tray, landscape hand, role screen and unmask.
+/// An upright card. Give it a frame.
 struct CardTile: View {
     let card: Card
-    var textSize: CGFloat = 21
-    var minimumSize: CGFloat = 17
+    var textSize: CGFloat = 18
+    var minimumSize: CGFloat = 15
     var lines = 3
-    var radius: CGFloat = 9
+    var iconSize: CGFloat = 15
+    var shape = Corners.tableCard
     var mark = Mark.none
+    /// The type's drawing, for cards at least 176 wide.
+    var artSize: CGFloat?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(card.text)
-                .display(textSize, minimum: minimumSize)
-                .lineLimit(lines)
-                .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
-            HStack {
-                TypeIcon(type: card.type, size: 18)
-                Spacer(minLength: 0)
+        Text(card.text)
+            .display(textSize, minimum: minimumSize)
+            .lineLimit(lines)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.bottom, iconSize)
+            .overlay(alignment: .bottomTrailing) {
+                if let artSize {
+                    Image("art-\(card.type.label.lowercased())")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: artSize, height: artSize)
+                }
+            }
+            .overlay(alignment: .bottomLeading) { TypeIcon(type: card.type, size: iconSize) }
+            .overlay(alignment: .bottomTrailing) {
                 if mark != .none { MarkChip(isPlanted: mark == .planted) }
             }
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .foregroundStyle(card.type.ink)
-        .background {
-            RoundedRectangle(cornerRadius: radius).fill(card.type.fill).hardShadow()
-        }
-        .cardAccessibility(card, mark: mark)
+            .padding(.horizontal, 9)
+            .padding(.top, 9)
+            .padding(.bottom, 12)
+            .foregroundStyle(card.type.ink)
+            .solid(card.type.fill, edge: card.type.edge, in: shape)
+            .cardAccessibility(card, mark: mark)
     }
 }
 
-/// The same back for every type, so a face-down card gives nothing away.
-struct CardBack: View {
-    private let bars: [CGFloat] = [1, 0.72, 0.88, 0.46]
+/// The same back for every type and the same size for every answer, so a packet gives
+/// nothing away.
+struct Packet: View {
+    var width: CGFloat = 26
 
     var body: some View {
-        GeometryReader { space in
-            VStack(alignment: .leading, spacing: 9) {
-                ForEach(bars, id: \.self) { width in
-                    Rectangle().fill(Palette.ink).frame(width: space.size.width * width, height: 15)
-                }
+        VStack(alignment: .leading, spacing: width * 0.12) {
+            ForEach([1, 0.65, 0.85], id: \.self) { (share: CGFloat) in
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Palette.cream)
+                    .frame(width: width * 0.46 * share, height: width * 0.12)
             }
         }
-        .padding(10)
-        .background {
-            RoundedRectangle(cornerRadius: 9).fill(Palette.paper).hardShadow()
-        }
-        .clipped()
+        .frame(width: width, height: width * 1.3)
+        .background(Palette.ink, in: RoundedRectangle(cornerRadius: 7))
+        .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(Palette.cream, lineWidth: 3) }
+        .shadow(color: Palette.shadow, radius: 0, x: 0, y: 4)
         .accessibilityElement()
-        .accessibilityLabel("Card face down")
+        .accessibilityLabel("Played")
     }
 }
 
 /// A card shrunk to a coloured label, for lists of answers.
 struct CardChip: View {
     let card: Card
-    var size: CGFloat = 19
+    var size: CGFloat = 18
 
     var body: some View {
         Text(card.text)
-            .display(size, minimum: 16)
+            .display(size, minimum: 15)
             .lineLimit(1)
             .foregroundStyle(card.type.ink)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(card.type.fill, in: RoundedRectangle(cornerRadius: 4))
+            .padding(.horizontal, 9)
+            .padding(.top, 5)
+            .padding(.bottom, 7)
+            .solid(card.type.fill, edge: card.type.edge, in: Corners.chip, depth: 3, drop: 0)
             .cardAccessibility(card)
     }
 }
 
-/// The white sheet a prompt is printed on.
+/// The paper a prompt is written on.
 struct PromptSheet: View {
     let prompt: Prompt
-    var size: CGFloat = 36
-    var minimum: CGFloat = 26
+    var size: CGFloat = 23
+    var minimum: CGFloat = 19
+    var tilt = -1.5
 
     var body: some View {
         Text(prompt.text)
-            .display(size, minimum: minimum, weight: 850)
+            .display(size, minimum: minimum)
             .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: 3).fill(Palette.paper).hardShadow(Palette.paperShadow)
-            }
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 10)
+            .padding(.top, 12)
+            .padding(.bottom, 14)
+            .frame(maxWidth: .infinity)
+            .solid(Palette.cream, edge: Palette.creamEdge, in: Corners.paper, depth: 4, drop: 5)
+            .rotationEffect(.degrees(tilt))
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct FaceView: View {
+    let face: Face
+    let size: CGFloat
+    var isFlipped = false
+
+    var body: some View {
+        Image(face.image)
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size * 130 / 120)
+            .scaleEffect(x: isFlipped ? -1 : 1)
+            .accessibilityHidden(true)
     }
 }

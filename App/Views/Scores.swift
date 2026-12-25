@@ -12,78 +12,97 @@ extension PlayerView {
 struct UnmaskScreen: View {
     let model: GameModel
     let view: PlayerView
+    let stageHeight: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isUnmasked = false
     @State private var hasScored = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let result = view.result {
-                Text("The saboteur was").bodyText(19, weight: 600).padding(.top, 22)
-                UnmaskedName(name: view.name(result.saboteur))
+        if let result = view.result {
+            Spotlight(from: 215...305, to: 140...395, height: 364).opacity(isUnmasked ? 1 : 0)
+            FaceView(face: .of(result.saboteur, in: view), size: 190, isFlipped: true)
+                .offset(y: isUnmasked || reduceMotion ? 0 : 200)
+                .opacity(isUnmasked ? 1 : 0)
+                .at(188, 100)
+            TableTop(
+                shape: TableShape(center: CGPoint(x: 195, y: 364), radius: CGSize(width: 270, height: 80)),
+                wood: .night)
+            Palette.night.at(-60, 378, width: 510, height: stageHeight)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("The saboteur was").bodyText(18, bold: true)
+                Text(view.name(result.saboteur))
+                    .display(74, minimum: 34)
+                    .lineLimit(1)
+                    .opacity(isUnmasked ? 1 : 0)
+            }
+            .at(24, 60, width: 200)
+            answer(result).opacity(isUnmasked ? 1 : 0).at(20, 266, width: 350, height: 108)
+            VStack(spacing: 6) {
+                Text(verdict(result)).bodyText(17, bold: true).multilineTextAlignment(.center)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        answer(result)
-                        Text(verdict(result))
-                            .bodyText(19, weight: 600)
-                            .fixedSize(horizontal: false, vertical: true)
-                        VStack(spacing: 0) {
-                            ForEach(view.standings) { seat in row(seat, result) }
-                        }
+                    VStack(spacing: 0) {
+                        ForEach(view.standings) { seat in row(seat, result) }
                     }
-                    .padding(.vertical, 12)
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
+            .opacity(isUnmasked ? 1 : 0)
+            .at(20, 392, width: 350, height: stageHeight - 504, alignment: .top)
             Button(view.round == view.rounds ? "Final scores" : "Next round") { model.skipWait() }
-                .buttonStyle(BarButton(fill: Palette.paper, text: Palette.ink))
-        }
-        .padding(.horizontal, Metrics.margin)
-        .padding(.bottom, 8)
-        .sensoryFeedback(.success, trigger: hasScored)
-        .task {
-            // After the name has been unmasked.
-            try? await Task.sleep(for: .seconds(2))
-            hasScored = (view.result?.points[view.me]?.total ?? 0) > 0
+                .buttonStyle(ChunkyButton())
+                .at(20, stageHeight - 100, width: 350)
+                .sensoryFeedback(.impact(weight: .heavy), trigger: isUnmasked)
+                .sensoryFeedback(.success, trigger: hasScored)
+                .task {
+                    // Dark for a moment, then the saboteur pops up from behind the table.
+                    try? await Task.sleep(for: .milliseconds(1200))
+                    withAnimation(reduceMotion ? .easeInOut(duration: 0.15) : .spring(response: 0.4, dampingFraction: 0.6)) {
+                        isUnmasked = true
+                    }
+                    try? await Task.sleep(for: .milliseconds(500))
+                    hasScored = (result.points[view.me]?.total ?? 0) > 0
+                }
         }
     }
 
     @ViewBuilder private func answer(_ result: RoundResult) -> some View {
         if let answer = view.answers.first(where: { result.authors[$0.id] == result.saboteur }) {
-            HStack(spacing: 8) {
-                ForEach(answer.cards) { card in
-                    CardTile(card: card, textSize: 25, minimumSize: 17, radius: 10,
-                             mark: card == result.plantedCard ? .planted : .none)
+            HStack(spacing: 10) {
+                ForEach(Array(answer.cards.enumerated()), id: \.element.id) { index, card in
+                    CardTile(
+                        card: card, textSize: answer.cards.count == 3 ? 19 : 24, minimumSize: 15,
+                        shape: Corners.card, mark: card == result.plantedCard ? .planted : .none)
+                        .rotationEffect(.degrees(index.isMultiple(of: 2) ? -2 : 2))
                 }
             }
-            .frame(height: 116)
         }
     }
 
     private func verdict(_ result: RoundResult) -> String {
         let caught = result.spottedBy.count, others = view.seats.count - 1
-        let isMe = result.saboteur == view.me
         guard result.saboteurEscaped else { return "\(caught) of \(others) caught it. No escape this time." }
         let count = caught == 0 ? "Nobody caught it." : "Only \(caught) of \(others) caught it."
-        let points = result.points[result.saboteur]?.escaping ?? 0
-        return count + (isMe ? " You escape with \(points)." : " \(view.name(result.saboteur)) escapes with \(points).")
+        return count + (result.saboteur == view.me ? " You escape!" : " \(view.name(result.saboteur)) escapes!")
     }
 
     private func row(_ seat: PlayerView.Seat, _ result: RoundResult) -> some View {
-        let points = result.points[seat.id] ?? PointsEarned()
+        let points = result.points[seat.id]?.total ?? 0
         return HStack(spacing: 8) {
-            Text(seat.player.name).display(23)
-            Text(reasons(seat.id, result)).bodyText(14).minimumScaleFactor(0.8).lineLimit(2)
+            FaceView(face: .of(seat.id, in: view), size: 32)
+            Text(seat.player.name).display(20, minimum: 15).lineLimit(1)
+            Text(reasons(seat.id, result)).bodyText(14).lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 0)
-            Text(points.total > 0 ? "+\(points.total)" : "0").bodyText(weight: 600).monospacedDigit()
-            Text("\(seat.score)").display(23).frame(minWidth: 52, alignment: .trailing)
+            Text(points > 0 ? "+\(points)" : "0").bodyText(bold: true).foregroundStyle(Palette.points)
+            Text("\(seat.score)").display(21).frame(minWidth: 44, alignment: .trailing)
         }
-        .frame(minHeight: 46)
-        .overlay(alignment: .top) { Rectangle().fill(Palette.paper.opacity(0.28)).frame(height: 1) }
+        .frame(minHeight: 42)
         .accessibilityElement(children: .combine)
     }
 
     private func reasons(_ id: PlayerID, _ result: RoundResult) -> String {
-        let laughs = result.authors.first { $0.value == id }.flatMap { result.funnyVotes[$0.key] } ?? 0
-        var parts: [String] = []
+        guard let answer = result.authors.first(where: { $0.value == id })?.key else { return "" }
+        let laughs = result.funnyVotes[answer] ?? 0
+        var parts = ["#\(answer + 1)"]
         if laughs > 0 { parts.append(laughs == 1 ? "1 laugh" : "\(laughs) laughs") }
         if result.spottedBy.contains(id) { parts.append("spotted it") }
         if id == result.saboteur { parts.append(result.saboteurEscaped ? "escaped" : "caught") }
@@ -91,101 +110,99 @@ struct UnmaskScreen: View {
     }
 }
 
-/// The name sits behind a bar, which slides off after a pause.
-private struct UnmaskedName: View {
-    let name: String
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isShown = false
-    @State private var isClear = false
-
-    var body: some View {
-        Text(name)
-            .display(104, minimum: 50, weight: 900)
-            .lineLimit(1)
-            .overlay {
-                GeometryReader { space in
-                    Rectangle()
-                        .fill(Palette.paper)
-                        .offset(x: isShown && !reduceMotion ? space.size.width : 0)
-                        .opacity(isShown && reduceMotion ? 0 : 1)
-                }
-                .padding(.vertical, 8)
-            }
-            .clipped()
-            .sensoryFeedback(.impact(weight: .heavy), trigger: isClear)
-            .task {
-                try? await Task.sleep(for: .milliseconds(900))
-                let duration = reduceMotion ? 0.15 : 0.6
-                withAnimation(.easeIn(duration: duration)) { isShown = true }
-                try? await Task.sleep(for: .seconds(duration))
-                isClear = true
-            }
-    }
-}
-
 struct FinalScreen: View {
     let model: GameModel
     let view: PlayerView
+    let stageHeight: CGFloat
 
     private var headline: String {
         if view.winners == [view.me] { return "You win" }
-        let names = view.winners.map(view.name)
+        let names = view.winners.map { view.name($0) }
         return names.count == 1 ? "\(names[0]) wins" : names.formatted(.list(type: .and)) + " share it"
     }
 
-    private var bestScore: Int { view.standings.first?.score ?? 0 }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(headline)
-                            .display(70, minimum: 40, weight: 900)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityAddTraits(.isHeader)
-                        Text("\(bestScore) points and nobody’s respect").bodyText(19, weight: 600)
+        VStack(spacing: 2) {
+            Text(headline)
+                .display(58, minimum: 26)
+                .lineLimit(2)
+                .accessibilityAddTraits(.isHeader)
+            Text("\(view.standings.first?.score ?? 0) points and nobody’s respect").bodyText(17)
+        }
+        .multilineTextAlignment(.center)
+        .at(20, 0, width: 350, height: 96, alignment: .top)
+        winners.at(0, 100, width: 390, height: 190, alignment: .bottom)
+        TableTop(shape: TableShape(center: CGPoint(x: 195, y: 334), radius: CGSize(width: 250, height: 110)))
+        Palette.room.at(-60, 396, width: 510, height: stageHeight)
+        if let best = view.bestAnswer { bestAnswer(best).at(30, 266, width: 330, alignment: .top) }
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(view.standings.filter { !view.winners.contains($0.id) }) { seat in
+                    HStack(spacing: 10) {
+                        FaceView(face: .of(seat.id, in: view), size: 31)
+                        Text(seat.player.name)
+                        Spacer()
+                        Text("\(seat.score)")
                     }
-                    if let best = view.bestAnswer { bestAnswer(best) }
-                    VStack(spacing: 0) {
-                        ForEach(view.standings.filter { !view.winners.contains($0.id) }) { seat in
-                            HStack {
-                                Text(seat.player.name)
-                                Spacer()
-                                Text("\(seat.score)")
-                            }
-                            .display(24)
-                            .frame(minHeight: 40)
-                            .overlay(alignment: .top) { Rectangle().fill(Palette.ink).frame(height: 2) }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
+                    .display(22)
+                    .frame(minHeight: 37)
+                    .accessibilityElement(children: .combine)
                 }
-                .padding(.vertical, 12)
-                .padding(.horizontal, 4)
-            }
-            VStack(spacing: 10) {
-                Button("Play again") { model.start() }.buttonStyle(BarButton())
-                Button("Finish") { model.quit() }
-                    .buttonStyle(BarButton(fill: Palette.paper, text: Palette.ink))
             }
         }
-        .padding(.horizontal, Metrics.margin - 4)
-        .padding(.bottom, 8)
+        .scrollBounceBehavior(.basedOnSize)
+        .at(28, 452, width: 334, height: stageHeight - 604)
+        VStack(spacing: 4) {
+            Button("Play again") { model.start() }.buttonStyle(ChunkyButton())
+            Button { model.quit() } label: {
+                Text("Finish").bodyText(bold: true).frame(maxWidth: .infinity, minHeight: 44)
+            }
+        }
+        .at(20, stageHeight - 142, width: 350)
+    }
+
+    /// Everyone who shares the win, each with a crown.
+    private var winners: some View {
+        let size: CGFloat = view.winners.count == 1 ? 170 : max(60, 330 / CGFloat(view.winners.count))
+        return HStack(spacing: 4) {
+            ForEach(view.winners, id: \.self) { id in
+                FaceView(face: .of(id, in: view), size: size)
+                    .overlay(alignment: .top) {
+                        Crown().fill(Color(hex: 0xFFC42E))
+                            .frame(width: size * 0.47, height: size * 0.3)
+                            .offset(y: -size * 0.1)
+                    }
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     private func bestAnswer(_ best: BestAnswer) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(best.prompt.text).display(25, weight: 850)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(best.prompt.text).display(20)
             FlowLayout(spacing: 5) {
-                ForEach(best.cards) { CardChip(card: $0, size: 30) }
+                ForEach(best.cards) { CardChip(card: $0, size: 20) }
             }
             Text("Funniest answer of the night, by \(best.author == view.me ? "you" : view.name(best.author))")
-                .bodyText(15)
+                .bodyText(14)
         }
-        .padding(18)
+        .foregroundStyle(Palette.ink)
+        .padding(15)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { RoundedRectangle(cornerRadius: 3).fill(Palette.paper).hardShadow(Palette.paperShadow) }
-        .rotationEffect(.degrees(-1))
+        .solid(Palette.cream, edge: Palette.creamEdge, in: Corners.paper, depth: 4, drop: 5)
+        .rotationEffect(.degrees(-1.5))
+    }
+}
+
+private struct Crown: Shape {
+    func path(in rect: CGRect) -> Path {
+        // Drawn on an 80 by 50 grid.
+        let points: [(CGFloat, CGFloat)] = [(8, 46), (2, 8), (22, 24), (40, 2), (58, 24), (78, 8), (72, 46)]
+        return Path { path in
+            path.addLines(points.map {
+                CGPoint(x: rect.minX + $0.0 / 80 * rect.width, y: rect.minY + $0.1 / 50 * rect.height)
+            })
+            path.closeSubpath()
+        }
     }
 }

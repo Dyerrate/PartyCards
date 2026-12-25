@@ -4,10 +4,13 @@ import SwiftUI
 struct GameScreen: View {
     let model: GameModel
     let view: PlayerView
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var confirmsLeaving = false
 
-    /// Pink is public, black is secret.
-    private var isSecret: Bool {
+    private var isLandscape: Bool { view.phase == .build && verticalSizeClass == .compact }
+
+    /// The room goes dark for anything about the saboteur.
+    private var isNight: Bool {
         switch view.phase {
         case .role, .unmask: true
         case .vote: view.myFunniestVote != nil
@@ -15,16 +18,25 @@ struct GameScreen: View {
         }
     }
 
-    private var ground: Color { isSecret ? Palette.ink : Palette.table }
-    private var text: Color { isSecret ? Palette.paper : Palette.ink }
-
     var body: some View {
-        VStack(spacing: 0) {
-            if view.phase != .finished { header }
-            phaseContent.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        Group {
+            if isLandscape {
+                Stage(width: 844, height: 390) { _ in
+                    BuildScreen(model: model, view: view, isLandscape: true, stageHeight: 390)
+                    timer.at(59, 10, width: 250)
+                }
+                .ignoresSafeArea()
+            } else {
+                // The artboards' 844 less the 56 above the timer.
+                Stage(width: 390, height: 788) { height in
+                    phaseContent(height)
+                    if view.phase != .finished { timer.at(20, 0, width: 350) }
+                }
+                .ignoresSafeArea(edges: .bottom)
+            }
         }
-        .foregroundStyle(text)
-        .background(ground.ignoresSafeArea())
+        .foregroundStyle(Palette.cream)
+        .background((isNight ? Palette.night : Palette.room).ignoresSafeArea())
         .sensoryFeedback(.impact(weight: .light), trigger: model.secondsLeft) { _, seconds in
             guard view.phase == .build || view.phase == .vote, let seconds else { return false }
             return (1...5).contains(seconds)
@@ -36,6 +48,18 @@ struct GameScreen: View {
             AppDelegate.allowLandscape(phase == .build)
         }
         .onDisappear { AppDelegate.allowLandscape(false) }
+    }
+
+    @ViewBuilder private func phaseContent(_ height: CGFloat) -> some View {
+        switch view.phase {
+        case .role: RoleScreen(model: model, view: view, stageHeight: height)
+        case .prompt: PromptScreen(view: view, stageHeight: height)
+        case .build: BuildScreen(model: model, view: view, isLandscape: false, stageHeight: height)
+        case .reveal: RevealScreen(view: view, stageHeight: height)
+        case .vote: VoteScreen(model: model, view: view, stageHeight: height)
+        case .unmask: UnmaskScreen(model: model, view: view, stageHeight: height)
+        case .finished: FinalScreen(model: model, view: view, stageHeight: height)
+        }
     }
 
     private var phaseName: String {
@@ -50,208 +74,252 @@ struct GameScreen: View {
         }
     }
 
-    private var header: some View {
+    private var timer: some View {
         let seconds = model.secondsLeft ?? 0
-        return VStack(spacing: 6) {
+        return VStack(spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
+                Text("\(phaseName), \(seconds)s").display(20)
+                Spacer()
                 Menu {
                     Button("Leave game", role: .destructive) { confirmsLeaving = true }
                 } label: {
-                    Text("Round \(view.round) of \(view.rounds)" + (view.pointsMultiplier > 1 ? ", double points" : ""))
-                        .bodyText(weight: 600)
-                        .foregroundStyle(text)
+                    Text("Round \(view.round) of \(view.rounds)" + (view.pointsMultiplier > 1 ? ", double" : ""))
+                        .bodyText(bold: true)
+                        .foregroundStyle(Palette.cream)
                 }
-                Spacer()
-                Text("\(phaseName), \(seconds)s").display(23)
             }
-            GeometryReader { space in
-                Rectangle()
-                    .fill(text)
-                    .frame(width: space.size.width * min(1, CGFloat(seconds) / CGFloat(model.secondsTotal)))
-                    .animation(.linear(duration: 0.3), value: seconds)
-            }
-            .frame(height: 10)
-            .overlay { Rectangle().strokeBorder(text, lineWidth: 2) }
-            .accessibilityHidden(true)
-        }
-        .padding(.horizontal, Metrics.margin)
-        .padding(.top, 8)
-    }
-
-    @ViewBuilder private var phaseContent: some View {
-        switch view.phase {
-        case .role: RoleScreen(model: model, view: view)
-        case .prompt: PromptScreen(view: view)
-        case .build: BuildScreen(model: model, view: view)
-        case .reveal: RevealScreen(view: view)
-        case .vote: VoteScreen(model: model, view: view)
-        case .unmask: UnmaskScreen(model: model, view: view)
-        case .finished: FinalScreen(model: model, view: view)
+            Fuse(share: min(1, CGFloat(seconds) / CGFloat(model.secondsTotal)))
         }
     }
 }
 
-/// The layout, ground and button are the same for both roles. Only the words differ.
+/// A burning fuse that shortens from the right.
+private struct Fuse: View {
+    let share: CGFloat
+
+    var body: some View {
+        GeometryReader { space in
+            let end = max(2, space.size.width * share)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.black.opacity(0.3)).frame(height: 5)
+                Line()
+                    .stroke(Color(hex: 0xE7C48A), style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: [7, 6]))
+                    .frame(width: end)
+                Circle()
+                    .fill(Color(hex: 0xFF8A2B))
+                    .overlay { Circle().fill(Color(hex: 0xFFE27A)).padding(3.5) }
+                    .frame(width: 14, height: 14)
+                    .offset(x: end - 7)
+            }
+            .frame(maxHeight: .infinity)
+            .animation(.linear(duration: 1), value: share)
+        }
+        .frame(height: 16)
+        .accessibilityHidden(true)
+    }
+
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path { path in
+                path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            }
+        }
+    }
+}
+
+/// The staging and button are the same for both roles. Only the words and the card differ.
 struct RoleScreen: View {
     let model: GameModel
     let view: PlayerView
+    let stageHeight: CGFloat
 
     private var isReady: Bool { view.seats.first { $0.id == view.me }?.isReady ?? false }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(view.isSaboteur ? "You’re the saboteur. Act normal." : "You’re innocent. This time.")
-                .display(64, minimum: 40, weight: 900)
+        Spotlight(from: 150...240, to: 20...370, height: 584)
+        VStack(spacing: 10) {
+            Text(view.isSaboteur ? "You’re the saboteur.\nAct normal." : "You’re innocent.\nThis time.")
+                .display(37, minimum: 28)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.top, 32)
             Text(view.isSaboteur
-                 ? "You must play this card. Make it sound like your own idea."
-                 : "One player is sneaking in a planted card. Make people laugh, then catch them.")
-                .bodyText(19)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 18)
-            CardTile(card: view.markedCard, textSize: 30, minimumSize: 20, lines: 4, radius: 10,
-                     mark: Mark(card: view.markedCard, in: view))
-                .frame(width: 150, height: 196)
-                .padding(.top, 32)
-            Spacer(minLength: 12)
-            Button(isReady ? "Waiting for the others" : "Got it") { model.ready() }
-                .buttonStyle(BarButton(fill: Palette.paper, text: Palette.ink))
-                .disabled(isReady)
-            Text("Everyone sees a screen like this. Keep a straight face.")
-                .bodyText(15)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 12)
+                 ? "You have to play this card. Make it sound like your own terrible idea."
+                 : "One of them is sneaking in a planted card. Make people laugh, then catch them.")
+                .bodyText(17)
         }
-        .padding(.horizontal, Metrics.margin)
-        .padding(.bottom, 8)
+        .multilineTextAlignment(.center)
+        .at(24, 50, width: 342, alignment: .top)
+        FaceView(face: .of(view.me, in: view), size: 210).at(90, 234)
+        TableTop(
+            shape: TableShape(center: CGPoint(x: 195, y: 584), radius: CGSize(width: 270, height: 150)),
+            wood: .night)
+        CardTile(
+            card: view.markedCard, textSize: 23, minimumSize: 18, lines: 4, iconSize: 18,
+            shape: Corners.card, mark: Mark(card: view.markedCard, in: view))
+            .at(125, 464, width: 140, height: 172)
+        VStack(spacing: 10) {
+            Button(isReady ? "Waiting for the others" : "Got it") { model.ready() }
+                .buttonStyle(ChunkyButton())
+                .disabled(isReady)
+            Text("Only you can see this. Everyone’s looks the same.").bodyText(14)
+        }
+        .at(20, stageHeight - 120, width: 350, alignment: .top)
+    }
+}
+
+/// A beam of light from above.
+struct Spotlight: View {
+    let from: ClosedRange<CGFloat>
+    let to: ClosedRange<CGFloat>
+    let height: CGFloat
+
+    var body: some View {
+        Path { path in
+            path.move(to: CGPoint(x: from.lowerBound, y: -120))
+            path.addLine(to: CGPoint(x: from.upperBound, y: -120))
+            path.addLine(to: CGPoint(x: to.upperBound, y: height))
+            path.addLine(to: CGPoint(x: to.lowerBound, y: height))
+        }
+        .fill(Palette.spotlight.opacity(0.55))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
 struct PromptScreen: View {
     let view: PlayerView
+    let stageHeight: CGFloat
 
     var body: some View {
-        VStack(spacing: 0) {
-            PromptSheet(prompt: view.prompt, size: 50, minimum: 34)
-                .rotationEffect(.degrees(-1.5))
-                .padding(.horizontal, Metrics.margin)
-                .padding(.top, 26)
-            Spacer(minLength: 12)
-            HandView(view: view)
-                .padding(.horizontal, Metrics.handMargin)
+        TableScene(view: view)
+        PromptSheet(prompt: view.prompt, size: 36, minimum: 28, tilt: -2)
+            .at(78, 166, width: 234, alignment: .top)
+        CoverableHand(view: view, isLandscape: false, stageHeight: stageHeight)
+    }
+}
+
+/// The hand, or the cloth over it while the screen is being captured.
+private struct CoverableHand: View {
+    let view: PlayerView
+    let isLandscape: Bool
+    let stageHeight: CGFloat
+    var canPlay = false
+    var tableEdge: CGFloat = 0
+    var onPlay: (Card) -> Void = { _ in }
+    @Environment(\.isSceneCaptured) private var isCaptured
+    @Environment(\.captureOverride) private var captureOverride
+
+    var body: some View {
+        if isCaptured, !captureOverride.wrappedValue {
+            HandCover { captureOverride.wrappedValue = true }
+                .at(0, stageHeight - (isLandscape ? 180 : 350), width: isLandscape ? 844 : 390,
+                    height: isLandscape ? 180 : 350)
+        } else {
+            HandView(view: view, isLandscape: isLandscape, canPlay: canPlay, tableEdge: tableEdge, onPlay: onPlay)
+                .at(isLandscape ? 59 : 8, isLandscape ? stageHeight - 171 : stageHeight - HandView.stackHeight,
+                    width: isLandscape ? 726 : 374, height: isLandscape ? 150 : HandView.stackHeight - 14,
+                    alignment: isLandscape ? .topLeading : .bottom)
         }
+    }
+}
+
+private struct CaptureOverrideKey: EnvironmentKey {
+    static var defaultValue: Binding<Bool> { .constant(false) }
+}
+
+extension EnvironmentValues {
+    /// True once the player has chosen to show their hand during this screen capture.
+    var captureOverride: Binding<Bool> {
+        get { self[CaptureOverrideKey.self] }
+        set { self[CaptureOverrideKey.self] = newValue }
     }
 }
 
 struct BuildScreen: View {
     let model: GameModel
     let view: PlayerView
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @State private var trayBottom: CGFloat = 0
+    let isLandscape: Bool
+    let stageHeight: CGFloat
+    @Environment(\.isSceneCaptured) private var isCaptured
+    @Environment(\.captureOverride) private var captureOverride
 
-    private var isLandscape: Bool { verticalSizeClass == .compact }
-    private var hasRequiredCard: Bool { view.requiredCard.map(view.onTable.contains) ?? true }
+    private var isCovered: Bool { isCaptured && !captureOverride.wrappedValue }
+    private var hasRequiredCard: Bool { view.requiredCard.map { view.onTable.contains($0) } ?? true }
 
     var body: some View {
         Group {
-            if isLandscape { landscape } else { portrait }
+            TableScene(view: view, shape: isLandscape ? .landscape : .play)
+            if isLandscape {
+                PromptSheet(prompt: view.prompt, size: 20, minimum: 16).at(62, 122, width: 184, alignment: .top)
+                spots.at(260, 122, width: 314)
+                playButton.at(592, 126, width: 160, alignment: .top)
+            } else {
+                PromptSheet(prompt: view.prompt).at(112, 138, width: 166, alignment: .top)
+                spots.at(20, 288, width: 350)
+                playButton.at(20, 386, width: 350, alignment: .top)
+            }
+            CoverableHand(
+                view: view, isLandscape: isLandscape, stageHeight: stageHeight,
+                canPlay: !view.isLockedIn && view.onTable.count < 3,
+                tableEdge: isLandscape ? 214 : 380, onPlay: { model.place($0) })
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: view.onTable.count) { old, new in new > old }
         .sensoryFeedback(.impact(weight: .heavy), trigger: view.isLockedIn) { _, locked in locked }
     }
 
-    private var portrait: some View {
-        GeometryReader { space in
-            // Small iPhones need tighter strips to fit the tray and all seven cards.
-            let isShort = space.size.height < 680
-            VStack(spacing: 0) {
-                Group {
-                    PromptSheet(prompt: view.prompt).padding(.top, 14)
-                    tray.padding(.top, 14)
-                    playButton.padding(.top, 14)
-                }
-                .padding(.horizontal, Metrics.margin)
-                Spacer(minLength: 8)
-                hand(stripVisible: isShort ? 38 : Metrics.stripVisible)
-                    .padding(.horizontal, Metrics.handMargin)
-            }
-        }
-    }
-
-    private var landscape: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 14) {
-                PromptSheet(prompt: view.prompt, size: 27, minimum: 20)
-                tray
-                playButton.frame(width: 150)
-            }
-            Spacer(minLength: 0)
-            hand(stripVisible: Metrics.stripVisible)
-        }
-        .padding(.horizontal, Metrics.margin)
-        .padding(.top, 12)
-    }
-
-    private func hand(stripVisible: CGFloat) -> some View {
-        HandView(
-            view: view, isLandscape: isLandscape, stripVisible: stripVisible,
-            canPlay: !view.isLockedIn && view.onTable.count < 3,
-            trayBottom: trayBottom, onPlay: { model.place($0) })
-    }
-
-    private var tray: some View {
+    /// Three places on the table for the player's own answer.
+    private var spots: some View {
         HStack(spacing: 8) {
-            if view.onTable.isEmpty {
-                Text("Tap a card, or flick it up here")
-                    .bodyText(weight: 600)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-            }
-            ForEach(view.onTable) { card in
-                if view.isLockedIn {
-                    CardBack().frame(maxWidth: 170)
-                } else {
-                    Button { model.takeBack(card) } label: { CardTile(card: card) }
+            if view.isLockedIn {
+                // One packet, whatever is in it.
+                Packet(width: 62).frame(maxWidth: .infinity).transition(.scale)
+            } else {
+                ForEach(isCovered ? [] : view.onTable) { card in
+                    Button { model.takeBack(card) } label: { CardTile(card: card).frame(height: 88) }
                         .buttonStyle(.plain)
-                        .frame(maxWidth: 170)
                         .accessibilityHint("Takes this card back")
+                        .transition(.scale(scale: 0.8).combined(with: .opacity))
+                }
+                ForEach(isCovered ? 0..<3 : view.onTable.count..<3, id: \.self) { _ in
+                    Corners.tableCard
+                        .fill(Color(hex: 0x3C1908).opacity(0.35))
+                        .overlay {
+                            Corners.tableCard.strokeBorder(
+                                Palette.cream.opacity(0.75), style: StrokeStyle(lineWidth: 3, dash: [8, 6]))
+                        }
+                        .accessibilityHidden(true)
                 }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: Metrics.trayHeight)
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { trayBottom = $0 }
+        .frame(height: 88)
+        .animation(.spring(response: 0.32, dampingFraction: 0.7), value: view.onTable)
+        .animation(.easeInOut(duration: 0.3), value: view.isLockedIn)
     }
 
     /// Looks the same for both roles. A saboteur's early tap is ignored without any sign.
     @ViewBuilder private var playButton: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 5) {
             if view.isLockedIn {
                 outlined("Waiting for the others")
             } else if view.onTable.isEmpty {
                 outlined("Pick 1 to 3 cards")
-            } else {
+            } else if !isCovered {
                 Button(isLandscape ? "Play" : "Play face down") {
                     if hasRequiredCard { model.lockIn() }
                 }
-                .buttonStyle(BarButton())
+                .buttonStyle(ChunkyButton(height: 48))
+                Text(hasRequiredCard ? "Tap a card to take it back" : "Your planted card has to go in")
+                    .bodyText(14, bold: true)
+                    .multilineTextAlignment(.center)
             }
-            // Always takes up its space, so nothing moves when it appears.
-            Text(hasRequiredCard ? "Tap a card to take it back" : "Your planted card has to go in")
-                .bodyText(15, weight: 600)
-                .multilineTextAlignment(.center)
-                .opacity(view.isLockedIn || view.onTable.isEmpty ? 0 : 1)
-                .accessibilityHidden(view.isLockedIn || view.onTable.isEmpty)
         }
     }
 
     private func outlined(_ label: String) -> some View {
         Text(label)
-            .bodyText(weight: 700)
+            .bodyText(bold: true)
             .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, minHeight: Metrics.buttonHeight)
-            .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(Palette.ink, lineWidth: 2) }
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .overlay { Corners.button.strokeBorder(Palette.cream, lineWidth: 3) }
     }
 }

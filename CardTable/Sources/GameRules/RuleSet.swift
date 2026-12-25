@@ -12,6 +12,8 @@ public struct RuleSet: Equatable, Sendable {
     public var roleTime: TimeInterval = 10
     public var promptTime: TimeInterval = 10
     public var buildTime: TimeInterval = 30
+    /// The answers are gathered and shuffled on the table before the first one opens.
+    public var gatherTime: TimeInterval = 1.4
     public var revealTimePerAnswer: TimeInterval = 4
     /// Covers both picks: funniest, then saboteur.
     public var voteTime: TimeInterval = 15
@@ -50,7 +52,7 @@ public struct RuleSet: Equatable, Sendable {
         case .role: roleTime
         case .prompt: promptTime
         case .build: buildTime
-        case .reveal: revealTimePerAnswer * Double(playerCount)
+        case .reveal: gatherTime + revealTimePerAnswer * Double(playerCount)
         case .vote: voteTime
         case .unmask: unmaskTime
         case .finished: nil

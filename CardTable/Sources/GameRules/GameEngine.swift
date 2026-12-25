@@ -134,7 +134,9 @@ public struct GameEngine {
                 remaining: left, total: rules.duration(of: phase, playerCount: players.count)!)
         }
         let each = rules.revealTimePerAnswer
-        return Countdown(remaining: max(0, left - Double(players.count - revealedCount) * each), total: each)
+        // Full while the answers are being gathered.
+        let stillToCome = players.count - max(1, revealedCount)
+        return Countdown(remaining: min(each, max(0, left - Double(stillToCome) * each)), total: each)
     }
 
     /// Ends the current phase if its time is up. Moves at most one phase per call, so a
@@ -350,8 +352,9 @@ public struct GameEngine {
         case .role, .prompt, .build: return 0
         case .reveal:
             // The tiny nudge keeps rounding from holding a card back at an exact boundary.
-            let flipped = Int((clock.now - phaseStart) / rules.revealTimePerAnswer + 1e-6) + 1
-            return min(players.count, flipped)
+            let sinceFirst = clock.now - phaseStart - rules.gatherTime + 1e-6
+            guard sinceFirst >= 0 else { return 0 }
+            return min(players.count, Int(sinceFirst / rules.revealTimePerAnswer) + 1)
         case .vote, .unmask, .finished: return players.count
         }
     }

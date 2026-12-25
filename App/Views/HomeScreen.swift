@@ -4,39 +4,62 @@ struct HomeScreen: View {
     @Bindable var model: GameModel
     @State private var isRevealed = false
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(AppIdentity.name).display(26, weight: 900).padding(.top, 8)
-            Spacer(minLength: 12)
-            FlowLayout(spacing: 12) {
-                ForEach(["He", "put", "his"], id: \.self) { Text($0) }
-                CensoredWord(word: "elbow", isRevealed: $isRevealed)
-                ForEach(["in", "my", "casserole"], id: \.self) { Text($0) }
-            }
-            .display(70, minimum: 50, weight: 900)
-            Text(isRevealed ? "See? Perfectly innocent." : "Tap the bar. We dare you.")
-                .bodyText(weight: 600)
-                .padding(.top, 20)
-            Spacer(minLength: 12)
+    private struct Guest: Identifiable {
+        let face: Face
+        let size, x, y: CGFloat
+        var isFlipped = false
+        var id: Face { face }
+    }
 
-            VStack(spacing: 14) {
-                if let range = model.opponentRange {
-                    Stepper(value: $model.opponents, in: range) {
-                        Text("You and \(model.opponents) simulated players").bodyText(weight: 600)
-                    }
-                    Button("Start a game") { model.start() }.buttonStyle(BarButton())
+    private let crowd = [
+        Guest(face: .possum, size: 92, x: 4, y: 284),
+        Guest(face: .pig, size: 92, x: 294, y: 284, isFlipped: true),
+        Guest(face: .mole, size: 104, x: 72, y: 262),
+        Guest(face: .badger, size: 104, x: 212, y: 262, isFlipped: true),
+        Guest(face: .goose, size: 128, x: 131, y: 252),
+    ]
+
+    var body: some View {
+        Stage(width: 390, height: 788) { height in
+            VStack(alignment: .leading, spacing: 10) {
+                Text(AppIdentity.name).bodyText(18, bold: true)
+                FlowLayout(spacing: 10) {
+                    ForEach(["He", "put", "his"], id: \.self) { Text($0) }
+                    CensoredWord(word: "elbow", isRevealed: $isRevealed)
+                    ForEach(["in", "my", "casserole"], id: \.self) { Text($0) }
                 }
-                if let error = model.startError {
-                    Text(error).bodyText(weight: 600)
-                }
-                Text("For adults. 4 to 8 players, about 10 minutes.").bodyText(15)
+                .display(54)
+                Text(isRevealed ? "See? Perfectly innocent." : "Tap the bar. We dare you.").bodyText(bold: true)
             }
-            .frame(maxWidth: .infinity)
+            .at(24, 6, width: 342)
+            ForEach(crowd) { guest in
+                FaceView(face: guest.face, size: guest.size, isFlipped: guest.isFlipped).at(guest.x, guest.y)
+            }
+            TableTop(shape: TableShape(center: CGPoint(x: 195, y: 504), radius: CGSize(width: 250, height: 130)))
+            Image("art-casserole").resizable().scaledToFit()
+                .accessibilityHidden(true)
+                .at(95, 400, width: 200, height: 130)
+            controls.at(20, height - 212, width: 350, alignment: .top)
         }
-        .foregroundStyle(Palette.ink)
-        .padding(.horizontal, Metrics.margin)
-        .padding(.bottom, 8)
-        .background(Palette.table.ignoresSafeArea())
+        .foregroundStyle(Palette.cream)
+        .background(Palette.room.ignoresSafeArea())
+    }
+
+    private var controls: some View {
+        VStack(spacing: 14) {
+            if let range = model.opponentRange {
+                Stepper(value: $model.opponents, in: range) {
+                    Text("You and \(model.opponents) simulated players").bodyText(bold: true)
+                }
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .solid(Palette.cream, edge: Palette.creamEdge, in: Corners.row)
+                Button("Start a game") { model.start() }.buttonStyle(ChunkyButton())
+            }
+            if let error = model.startError { Text(error).bodyText(bold: true) }
+            Text("For adults. 4 to 8 players, about 10 minutes.").bodyText(15)
+        }
     }
 }
 
@@ -53,15 +76,16 @@ struct CensoredWord: View {
         } label: {
             Text(word)
                 .padding(.horizontal, 8)
-                .overlay(alignment: .bottom) { Rectangle().frame(height: 5) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Palette.pink).frame(height: 6) }
                 .overlay {
                     GeometryReader { space in
                         Rectangle()
+                            .fill(Palette.ink)
                             .offset(x: isRevealed && !reduceMotion ? space.size.width : 0)
                             .opacity(isRevealed && reduceMotion ? 0 : 1)
                     }
                 }
-                .clipped()
+                .clipShape(RoundedRectangle(cornerRadius: 9))
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.impact(flexibility: .soft), trigger: isRevealed)

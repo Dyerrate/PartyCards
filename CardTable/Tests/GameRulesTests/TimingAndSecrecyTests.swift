@@ -6,11 +6,11 @@ import Testing
     @Test func phasesLastAsLongAsTheRulesSay() throws {
         var game = try Harness()
         let expected: [(Phase, TimeInterval)] = [
-            (.role, 10), (.prompt, 10), (.build, 30), (.reveal, 16), (.vote, 15), (.unmask, 15), (.role, 10),
+            (.role, 10), (.prompt, 10), (.build, 30), (.reveal, 17.4), (.vote, 15), (.unmask, 15), (.role, 10),
         ]
         for (phase, seconds) in expected {
             #expect(game.engine.phase == phase)
-            #expect(game.engine.timeRemaining == seconds)
+            #expect(abs((game.engine.timeRemaining ?? 0) - seconds) < 0.001)
             game.wait(seconds - 0.5)
             #expect(game.engine.phase == phase)
             game.wait(0.5)
@@ -47,10 +47,13 @@ import Testing
     @Test(arguments: 4...8) func revealGivesEachAnswerFourSeconds(players: Int) throws {
         var game = try Harness(players: players)
         game.run(to: .reveal)
+        #expect(try game.view("P0").answers.isEmpty)
+        #expect(game.engine.countdown == Countdown(remaining: 4, total: 4))
+        game.wait(1.4)
         for shown in 1...players {
             #expect(game.engine.phase == .reveal)
             #expect(try game.view("P0").answers.map(\.id) == Array(0..<shown))
-            #expect(game.engine.countdown == Countdown(remaining: 4, total: 4))
+            #expect(abs((game.engine.countdown?.remaining ?? 0) - 4) < 0.001)
             game.wait(4)
         }
         #expect(game.engine.phase == .vote)
