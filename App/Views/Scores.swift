@@ -146,7 +146,7 @@ struct PointsScreen: View {
             }
             .at(16, top, width: 358)
             // Nobody can hurry the others along.
-            Text(table.round == table.rounds ? "Next, see who won" : "The next round is on its way")
+            Text(table.round == table.rounds ? "Final scores are coming up" : "Next round is coming up")
                 .bodyText(bold: true)
                 .at(20, stageHeight - 86, width: 350, height: 52, alignment: .center)
                 .thud(.success, trigger: hasScored)

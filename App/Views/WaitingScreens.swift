@@ -55,10 +55,11 @@ private struct TooFewScreen: View {
         ForEach(Self.frames, id: \.x) { Portrait(face: nil, width: 74).at($0.x - 37, $0.y - 58) }
         Prop("casserole", 122, 250, 150)
         NoticeCard(
-            title: "Everyone’s gone.", text: "You need at least two people to play. Who else can you ruin?", titleSize: 32, textSize: 19)
+            title: "Everyone’s gone.",
+            text: "If they come back, you pick up where you left off. Or start again with someone else.", titleSize: 32, textSize: 19)
             .at(20, stageHeight - 346, width: 350)
         VStack(spacing: 12) {
-            Button("Invite someone") { model.backToLobby() }.buttonStyle(PlateButton())
+            Button("Start a new game") { model.backToLobby() }.buttonStyle(PlateButton())
             Button("Leave the game") { model.quit() }.buttonStyle(PlateButton(metal: .paper))
         }
         .at(20, stageHeight - 154, width: 350)
