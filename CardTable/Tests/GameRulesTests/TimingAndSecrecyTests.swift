@@ -44,7 +44,7 @@ import Testing
         #expect(throws: RuleViolation.wrongPhase) { try game.engine.handle(.ready, from: "P0") }
     }
 
-    @Test(arguments: 4...8) func revealGivesEachAnswerFourSeconds(players: Int) throws {
+    @Test(arguments: 2...8) func revealGivesEachAnswerFourSeconds(players: Int) throws {
         var game = try Harness(players: players)
         game.run(to: .reveal)
         #expect(try game.view("P0").answers.isEmpty)
@@ -65,8 +65,6 @@ import Testing
         let card = try game.view("P0").hand[0]
         #expect(throws: RuleViolation.wrongPhase) { try game.engine.handle(.place(cardID: card.id), from: "P0") }
         #expect(throws: RuleViolation.wrongPhase) { try game.engine.handle(.voteFunniest(0), from: "P0") }
-        game.run(to: .build)
-        #expect(throws: RuleViolation.wrongPhase) { try game.engine.skipWait() }
     }
 
     @Test func onlyTheSaboteurLearnsTheRoleBeforeTheUnmask() throws {

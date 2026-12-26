@@ -7,67 +7,73 @@ struct RevealScreen: View {
     let stageHeight: CGFloat
 
     var body: some View {
-        TableScene(table: table, me: me, shape: .reveal, showsPackets: false)
-        PromptSheet(prompt: table.prompt, size: 19, minimum: 14)
-            .at(195 - promptWidth / 2, 167, width: promptWidth, height: 100, alignment: .top)
+        // Everyone laughs at every answer, so no face can point to its author.
+        TableScene(table: table, me: me, mood: table.answers.isEmpty ? .idle : .laugh)
+        PromptPaper(prompt: table.prompt, width: 172, height: 104, largest: 17)
+            // Clear of the name plate of a single guest, who sits a little lower.
+            .at(109, table.seats.count == 2 ? 206 : 193)
         if let answer = table.answers.last {
             ForEach(Array(answer.cards.enumerated()), id: \.element.id) { index, card in
                 let spot = Self.spots(answer.cards.count)[index]
                 FlippingCard(card: card, order: index, width: spot.width)
-                    .rotationEffect(.degrees(index.isMultiple(of: 2) ? -5 : 4))
+                    .rotationEffect(.degrees(spot.tilt))
                     .at(spot.x, spot.y)
             }
             .id(answer.id)
-            HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 7).fill(Palette.ink).frame(width: 96, height: 28)
-                    .accessibilityLabel("Name hidden")
-                Text("played this").display(24)
+            HStack(spacing: 12) {
+                CensorBar().frame(width: 122, height: 30).accessibilityElement().accessibilityLabel("Name hidden")
+                Text("played this").font(Fonts.display(24))
             }
-            .at(20, 616, width: 350, alignment: .top)
-            HStack {
+            .foregroundStyle(Palette.ink)
+            .frame(width: 300, height: 46)
+            .background(Palette.paper, in: RoundedRectangle(cornerRadius: 5))
+            .background { RoundedRectangle(cornerRadius: 5).fill(Palette.paperEdge).offset(y: 3) }
+            .background { RoundedRectangle(cornerRadius: 5).fill(Palette.shadow).offset(y: 8) }
+            .rotationEffect(.degrees(-1))
+            .at(45, stageHeight - 132)
+            HStack(spacing: 16) {
+                Tally(current: answer.id, count: table.answerCount)
                 Text("Answer \(answer.id + 1) of \(table.answerCount)").bodyText(bold: true)
-                Spacer()
-                progress(current: answer.id)
             }
-            .at(20, stageHeight - 100, width: 350)
+            .at(20, stageHeight - 70, width: 350, height: 30, alignment: .center)
         } else {
-            Shuffle(count: table.answerCount).at(0, 230, width: 390, height: 240, alignment: .center)
+            Shuffle(count: table.answerCount).at(0, 360, width: 390, height: 240, alignment: .center)
         }
     }
 
-    /// Narrower when a name on each side reaches in towards the middle.
-    private var promptWidth: CGFloat {
-        switch table.seats.count {
-        case ...5: 230
-        case 6: 146
-        default: 184
-        }
-    }
-
-    /// Where each card of an answer lies. They overlap a little, but never cover any text.
-    private static func spots(_ count: Int) -> [(x: CGFloat, y: CGFloat, width: CGFloat)] {
+    /// Where each card of an answer lies. They overlap a little, but never cover any words or names.
+    private static func spots(_ count: Int) -> [(x: CGFloat, y: CGFloat, width: CGFloat, tilt: Double)] {
         switch count {
-        case 1: [(107, 286, 176)]
-        case 2: [(74, 258, 176), (166, 376, 176)]
-        default: [(38, 252, 160), (192, 278, 160), (116, 416, 160)]
+        case 1: [(90, 368, 210, -2)]
+        case 2: [(12, 360, 200, -4), (178, 408, 200, 3)]
+        default: [(25, 322, 162, -2.5), (203, 322, 162, 2.5), (114, 474, 162, -1)]
         }
     }
+}
 
-    /// Seen, open now, and still to come.
-    private func progress(current: Int) -> some View {
-        HStack(spacing: 6) {
-            ForEach(0..<table.answerCount, id: \.self) { index in
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(index < current ? Color.clear : (index == current ? Palette.pink : Palette.ink))
-                    .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(Palette.cream, lineWidth: 3) }
-                    .frame(width: 22, height: 28)
+/// Little coffins, one per answer: paper for the ones seen, brass for this one, shut for the rest.
+private struct Tally: View {
+    let current: Int
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 7) {
+            ForEach(0..<count, id: \.self) { index in
+                CoffinShape()
+                    .fill(index < current ? Palette.cream : (index == current ? Palette.brass : Palette.woodEdge))
+                    .overlay {
+                        CoffinShape().stroke(
+                            index == current ? Palette.brassHi : Palette.cream,
+                            style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                    }
+                    .frame(width: 20, height: 28)
             }
         }
         .accessibilityHidden(true)
     }
 }
 
-/// The packets meet in the middle and swirl, so nobody can follow one from its seat.
+/// The envelopes meet in the middle and swirl, so nobody can follow one from its seat.
 private struct Shuffle: View {
     let count: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -78,14 +84,14 @@ private struct Shuffle: View {
         ZStack {
             ForEach(0..<count, id: \.self) { index in
                 let turn = Double(index) / Double(count) * 360
-                Packet(width: 44)
+                Packet(width: 56)
                     .rotationEffect(.degrees(isFanned ? 0 : turn))
                     .offset(offset(index))
                     .opacity(reduceMotion && !isFanned ? 0 : 1)
             }
         }
         .rotationEffect(.degrees(isFanned && !reduceMotion ? 360 : 0))
-        .sensoryFeedback(.impact(weight: .light), trigger: isFanned)
+        .thud(.impact(weight: .light), trigger: isFanned)
         .task {
             withAnimation(.easeOut(duration: 0.4)) { isGathered = true }
             try? await Task.sleep(for: .milliseconds(400))
@@ -112,13 +118,10 @@ private struct FlippingCard: View {
     @State private var isFaceUp = false
 
     var body: some View {
-        CardTile(
-            card: card, textSize: width < 176 ? 27 : 31, minimumSize: 18, lines: 3, iconSize: 20,
-            shape: Corners.card, artSize: width < 176 ? nil : 100)
-            .frame(width: width, height: width < 176 ? 150 : 216)
+        CardView(card: card, width: width)
             .opacity(isFaceUp ? 1 : 0)
             .rotation3DEffect(.degrees(isFaceUp || reduceMotion ? 0 : 90), axis: (x: 0, y: 1, z: 0))
-            .sensoryFeedback(.impact(weight: .medium), trigger: isFaceUp)
+            .thud(.impact(weight: .medium), trigger: isFaceUp)
             .task {
                 try? await Task.sleep(for: .milliseconds(180 * order))
                 withAnimation(.easeInOut(duration: reduceMotion ? 0.15 : 0.36)) { isFaceUp = true }
@@ -126,7 +129,7 @@ private struct FlippingCard: View {
     }
 }
 
-/// Two picks, one after the other: funniest by day, then the planted answer at night.
+/// Two picks, one after the other: funniest by candlelight, then the planted answer in the dark.
 struct VoteScreen: View {
     let model: GameModel
     let view: PlayerView
@@ -135,42 +138,63 @@ struct VoteScreen: View {
 
     private var isPickingSaboteur: Bool { view.myFunniestVote != nil }
     private var isDone: Bool { view.mySaboteurVote != nil }
+    /// Two or three answers have room for bigger words.
+    private var isRoomy: Bool { view.answers.count <= 3 }
+    private var words: CGFloat { isRoomy ? 21 : 17 }
 
     var body: some View {
-        Planks(wood: isPickingSaboteur ? .night : .day).at(-60, 100, width: 510, height: stageHeight)
-        Text(isPickingSaboteur ? "Which one was planted?" : "Which one’s funniest?")
-            .display(32, minimum: 28)
-            .lineLimit(1)
-            .accessibilityAddTraits(.isHeader)
-            .at(20, 46, width: 350, alignment: .top)
+        let isNight = isPickingSaboteur, listTop: CGFloat = isNight ? 203 : 184
+        LidTop(top: 108, isNight: isNight)
+        VStack(spacing: 3) {
+            Lines(
+                lines: isNight ? ["Which answer hides", "the planted card?"] : ["Which one’s funniest?"],
+                size: isNight ? 26 : 27, lineHeight: 1)
+                .accessibilityAddTraits(.isHeader)
+            Text(view.prompt.text)
+                .font(Fonts.interface(15, weight: 600))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .at(20, isNight ? 127 : 130, width: 350, alignment: .top)
         ScrollView {
-            VStack(spacing: 10) {
-                ForEach(view.answers) { answer in row(answer) }
+            VStack(spacing: isRoomy ? 22 : 6) {
+                ForEach(view.answers) { answer in row(answer, isNight: isNight) }
             }
-            .padding(8)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 9)
+            .frame(minHeight: isRoomy ? stageHeight - 146 - listTop : nil)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .at(12, 108, width: 366, height: stageHeight - 268)
-        .sensoryFeedback(.selection, trigger: selected) { _, new in new != nil }
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 8)
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 8)
+            }
+        }
+        .at(0, listTop, width: 390, height: stageHeight - 146 - listTop)
+        .thud(.selection, trigger: selected) { _, new in new != nil }
         // Faces of those who have finished: never a count, and never what they picked.
         HStack(spacing: 8) {
             Text("Voted").bodyText(bold: true)
             ForEach(view.seats.filter(\.isReady)) { seat in
-                PlayerFace(id: seat.id, size: 32).accessibilityHidden(false)
-                    .accessibilityLabel(seat.player.name)
+                Head(id: seat.id, size: 32).accessibilityHidden(false).accessibilityLabel(seat.player.name)
             }
         }
-        .at(20, stageHeight - 148, width: 350, height: 36, alignment: .leading)
-        Button(buttonLabel) { confirm() }
-            .buttonStyle(ChunkyButton())
-            .disabled(selected == nil || isDone)
-            .opacity(selected == nil || isDone ? 0.5 : 1)
-            .at(20, stageHeight - 100, width: 350)
-    }
-
-    private var buttonLabel: String {
-        if isDone { return "Waiting for the others" }
-        return isPickingSaboteur ? "Accuse" : "Lock it in"
+        .at(20, stageHeight - 139, width: 350, height: 34, alignment: .center)
+        Group {
+            if let selected, !isDone {
+                Button(isNight ? "Accuse number \(selected + 1)" : "Vote for number \(selected + 1)") { confirm() }
+                    .buttonStyle(PlateButton())
+            } else {
+                Text(isDone ? "Waiting for the others" : (isNight ? "Tap an answer to accuse" : "Tap an answer to vote"))
+                    .bodyText(bold: true)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 52)
+                    .background(Palette.ink.opacity(0.55), in: RoundedRectangle(cornerRadius: 9))
+            }
+        }
+        .at(20, stageHeight - 92, width: 350)
     }
 
     private func confirm() {
@@ -183,62 +207,74 @@ struct VoteScreen: View {
         }
     }
 
-    private func row(_ answer: Answer) -> some View {
-        let isMine = answer.id == view.myAnswer
-        let isSelected = answer.id == selected
+    private func row(_ answer: Answer, isNight: Bool) -> some View {
+        let isMine = answer.id == view.myAnswer, isSelected = answer.id == selected
+        let shape = RoundedRectangle(cornerRadius: isMine ? 8 : 6)
+        // The first card of the player's own answer leaves room for “Yours”.
+        let blocks = TextFit.slips(
+            answer.cards.enumerated().map { ($1.text, isMine ? ($0 == 0 ? 200 : 244) : 262) },
+            largest: words, padding: isMine ? 0 : Slip.padding)
         return Button { selected = answer.id } label: {
-            HStack(spacing: 10) {
-                Text("\(answer.id + 1)").display(24).foregroundStyle(isMine ? Palette.cream : Palette.ink)
-                FlowLayout {
-                    ForEach(answer.cards) { CardChip(card: $0) }
-                    if isMine {
-                        Text("Yours").bodyText(15, bold: true).foregroundStyle(Palette.cream).padding(6)
+            HStack(spacing: 5) {
+                Text("\(answer.id + 1)")
+                    .font(Fonts.display(26))
+                    .foregroundStyle(isMine ? Palette.cream : Palette.ink)
+                    .frame(width: 34)
+                VStack(alignment: .leading, spacing: isMine ? 0 : 3) {
+                    ForEach(Array(zip(answer.cards, blocks)), id: \.0.id) { card, words in
+                        if isMine { plain(card, words) } else { Slip(card: card, words: words) }
                     }
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 66, alignment: .leading)
+            .padding(.leading, 2)
+            .padding(.vertical, (isNight ? 3 : 4) + (isRoomy ? 8 : 0))
+            .frame(minHeight: 50)
             .background {
                 if isMine {
-                    Corners.row.fill(Palette.ink.opacity(0.35))
+                    shape.fill(Palette.ink.opacity(0.62))
                 } else {
-                    Corners.row.fill(Palette.cream).shadow(color: Palette.shadow, radius: 0, x: 0, y: 4)
+                    shape.fill(isNight && !isSelected ? Color(hex: 0xD0CFE2) : Palette.paper)
+                    if isSelected { shape.inset(by: -2).stroke(Palette.lip, lineWidth: 4) }
                 }
             }
-            .overlay {
-                if isSelected { Corners.row.stroke(Palette.pink, lineWidth: 6) }
+            .background {
+                if !isMine {
+                    shape.fill(isNight ? Color(hex: 0x8D86A8) : Palette.paperEdge).offset(y: 3)
+                }
+            }
+            .overlay(alignment: isMine && answer.cards.count > 1 ? .topTrailing : .trailing) {
+                if isMine {
+                    Text("Yours").font(Fonts.display(18)).foregroundStyle(Palette.cream).padding(.top, answer.cards.count > 1 ? 9 : 0).padding(.trailing, 14)
+                } else if isSelected {
+                    // The glove points in from beyond the edge of the screen.
+                    if isNight {
+                        Image("part-glove").resizable().frame(width: 97, height: 54).offset(x: 24)
+                    } else {
+                        Image("part-kiss").resizable().frame(width: 46, height: 37).offset(x: -5)
+                    }
+                } else {
+                    Circle().strokeBorder(Color(hex: 0x7A6455), lineWidth: 2.5).frame(width: 22, height: 22).padding(.trailing, 15)
+                }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(isMine || isDone)
+        // Not `disabled`, which would fade the row.
+        .allowsHitTesting(!isMine && !isDone)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
-}
 
-/// The table top seen from close up.
-private struct Planks: View {
-    let wood: WoodColors
-
-    var body: some View {
-        Canvas { context, size in
-            var top = Path()
-            top.move(to: CGPoint(x: 0, y: 20))
-            top.addQuadCurve(to: CGPoint(x: size.width, y: 20), control: CGPoint(x: size.width / 2, y: -10))
-            top.addLine(to: CGPoint(x: size.width, y: size.height))
-            top.addLine(to: CGPoint(x: 0, y: size.height))
-            context.fill(top, with: .color(wood.light))
-            for y in stride(from: CGFloat(50), to: size.height, by: 113) {
-                var line = Path()
-                line.move(to: CGPoint(x: 0, y: y))
-                line.addQuadCurve(to: CGPoint(x: size.width, y: y), control: CGPoint(x: size.width / 2, y: y + 8))
-                context.stroke(line, with: .color(wood.dark), lineWidth: 5)
-            }
+    /// A card of the player's own answer, which is out of play.
+    private func plain(_ card: Card, _ words: TextFit.Block) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            TypeIcon(type: card.type, size: 16, color: card.type.fill).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+            Lines(lines: words.lines, size: words.size, lineHeight: 1.12, alignment: .leading)
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .foregroundStyle(Palette.cream)
+        .padding(.leading, 6)
+        .padding(.vertical, 5)
+        .cardAccessibility(card)
     }
 }

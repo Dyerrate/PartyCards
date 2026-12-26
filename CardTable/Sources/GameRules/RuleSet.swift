@@ -2,7 +2,7 @@ import Foundation
 
 /// Every number and switch in the game, so a rule change is a one-line edit here.
 public struct RuleSet: Equatable, Sendable {
-    public var players = 4...8
+    public var players = 2...8
     public var rounds = 6
     public var hand: [CardType: Int] = [.person: 2, .thing: 2, .action: 2, .twist: 1]
     public var cardsPerAnswer = 1...3

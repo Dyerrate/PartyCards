@@ -4,11 +4,13 @@ import Foundation
 import Testing
 @testable import NearbyPlay
 
+private let kit = Visitor(name: "Kit", face: "owl")
+
 @Suite struct PairingTests {
     @Test func bothPhonesGetTheSameNumberAndKey() throws {
         let guest = Pairing(), host = Pairing()
-        let a = try guest.agree(guest: guest.half, host: host.half, name: "Kit")
-        let b = try host.agree(guest: guest.half, host: host.half, name: "Kit")
+        let a = try guest.agree(guest: guest.half, host: host.half, visitor: kit)
+        let b = try host.agree(guest: guest.half, host: host.half, visitor: kit)
         #expect(a.code == b.code)
         #expect(a.code.count == 4)
         #expect(a.key == b.key)
@@ -16,15 +18,15 @@ import Testing
 
     @Test func someoneInBetweenChangesTheKey() throws {
         let guest = Pairing(), host = Pairing(), thief = Pairing()
-        let a = try guest.agree(guest: guest.half, host: thief.half, name: "Kit")
-        let b = try host.agree(guest: thief.half, host: host.half, name: "Kit")
+        let a = try guest.agree(guest: guest.half, host: thief.half, visitor: kit)
+        let b = try host.agree(guest: thief.half, host: host.half, visitor: kit)
         #expect(a.key != b.key)
     }
 
     @Test func theCommitmentCoversTheKeyAndTheName() {
         let half = Pairing().half
-        #expect(Pairing.commitment(to: half, name: "Kit") != Pairing.commitment(to: half, name: "Kat"))
-        #expect(Pairing.commitment(to: half, name: "Kit") != Pairing.commitment(to: Pairing().half, name: "Kit"))
+        #expect(Pairing.commitment(to: half, from: kit) != Pairing.commitment(to: half, from: Visitor(name: "Kat", face: "owl")))
+        #expect(Pairing.commitment(to: half, from: kit) != Pairing.commitment(to: Pairing().half, from: kit))
     }
 }
 
@@ -39,20 +41,20 @@ import Testing
     private func knock(on hostName: String, link: NearbyLink, letIn: Bool) async -> NearbyJoin.Progress? {
         let finder = NearbyFinder()
         var table: NearbyTable?
-        finder.onTables = { tables in table = tables.first { $0.host == hostName } }
+        finder.onTables = { tables in table = tables.first { $0.sign.host.name == hostName } }
         finder.start()
         await wait { table != nil }
         finder.stop()
         guard let table else { return nil }
         var progress: NearbyJoin.Progress?, shown: String?, asked: JoinRequest?
         link.onRequests = { asked = $0.first }
-        let join = NearbyJoin(table, name: "Kit") {
+        let join = NearbyJoin(table, visitor: kit) {
             progress = $0
             if case .waiting(let code) = $0 { shown = code }
         }
         join.start()
         await wait { asked != nil && shown != nil }
-        #expect(asked?.name == "Kit")
+        #expect(asked?.visitor == kit)
         #expect(asked?.code == shown)
         if let asked { link.respond(to: asked, letIn: letIn) }
         await wait {
@@ -68,7 +70,7 @@ import Testing
         let hostName = String(UUID().uuidString.prefix(8))
         let host = NearbyLink()
         host.start()
-        host.setDoor(hostName: hostName)
+        host.setDoor(TableSign(host: Visitor(name: hostName, face: "toad"), phones: 1, isBusy: false))
         var links = [host]
         for _ in 0..<2 {
             guard case .letIn(let invitation) = await knock(on: hostName, link: host, letIn: true) else {
@@ -107,7 +109,7 @@ import Testing
         let hostName = String(UUID().uuidString.prefix(8))
         let host = NearbyLink()
         host.start()
-        host.setDoor(hostName: hostName)
+        host.setDoor(TableSign(host: Visitor(name: hostName, face: "toad"), phones: 1, isBusy: false))
         let result = await knock(on: hostName, link: host, letIn: false)
         guard case .failed(.turnedAway) = result else {
             Issue.record("Expected to be turned away")

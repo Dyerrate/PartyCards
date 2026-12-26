@@ -1,6 +1,6 @@
 {
   "deck": "paper-playtest",
-  "version": 2,
+  "version": 3,
   "cards": [
     {
       "id": "P01",
@@ -87,6 +87,90 @@
       "art": 0
     },
     {
+      "id": "P15",
+      "type": "person",
+      "text": "A surprisingly flexible priest",
+      "art": 2
+    },
+    {
+      "id": "P16",
+      "type": "person",
+      "text": "Two enthusiastic pallbearers",
+      "art": 3
+    },
+    {
+      "id": "P17",
+      "type": "person",
+      "text": "The caterer, now shirtless",
+      "art": 0
+    },
+    {
+      "id": "P18",
+      "type": "person",
+      "text": "The divorce lawyer’s wife",
+      "art": 1
+    },
+    {
+      "id": "P19",
+      "type": "person",
+      "text": "The mortician’s assistant",
+      "art": 3
+    },
+    {
+      "id": "P20",
+      "type": "person",
+      "text": "My chiropractor",
+      "art": 3
+    },
+    {
+      "id": "P21",
+      "type": "person",
+      "text": "The hotel manager",
+      "art": 0
+    },
+    {
+      "id": "P22",
+      "type": "person",
+      "text": "A very patient locksmith",
+      "art": 3
+    },
+    {
+      "id": "P23",
+      "type": "person",
+      "text": "The bride’s second choice",
+      "art": 0
+    },
+    {
+      "id": "P24",
+      "type": "person",
+      "text": "Our marriage counselor",
+      "art": 2
+    },
+    {
+      "id": "P25",
+      "type": "person",
+      "text": "The lonely lighthouse keeper",
+      "art": 0
+    },
+    {
+      "id": "P26",
+      "type": "person",
+      "text": "A disgraced ballroom dancer",
+      "art": 0
+    },
+    {
+      "id": "P27",
+      "type": "person",
+      "text": "The new organist",
+      "art": 3
+    },
+    {
+      "id": "P28",
+      "type": "person",
+      "text": "The woman from table nine",
+      "art": 1
+    },
+    {
       "id": "T01",
       "type": "thing",
       "text": "The good shovel",
@@ -169,6 +253,90 @@
       "type": "thing",
       "text": "Leftover potato salad",
       "art": 0
+    },
+    {
+      "id": "T15",
+      "type": "thing",
+      "text": "The neighbor’s garden hose",
+      "art": 1
+    },
+    {
+      "id": "T16",
+      "type": "thing",
+      "text": "A stubborn jar of pickles",
+      "art": 0
+    },
+    {
+      "id": "T17",
+      "type": "thing",
+      "text": "The guest room mattress",
+      "art": 2
+    },
+    {
+      "id": "T18",
+      "type": "thing",
+      "text": "An unmarked tube of ointment",
+      "art": 3
+    },
+    {
+      "id": "T19",
+      "type": "thing",
+      "text": "The good silverware",
+      "art": 1
+    },
+    {
+      "id": "T20",
+      "type": "thing",
+      "text": "A leaky hot water bottle",
+      "art": 3
+    },
+    {
+      "id": "T21",
+      "type": "thing",
+      "text": "The locked filing cabinet",
+      "art": 2
+    },
+    {
+      "id": "T22",
+      "type": "thing",
+      "text": "A pair of borrowed handcuffs",
+      "art": 2
+    },
+    {
+      "id": "T23",
+      "type": "thing",
+      "text": "One missing shoe",
+      "art": 3
+    },
+    {
+      "id": "T24",
+      "type": "thing",
+      "text": "The honeymoon suitcase",
+      "art": 2
+    },
+    {
+      "id": "T25",
+      "type": "thing",
+      "text": "A generous slice of pie",
+      "art": 0
+    },
+    {
+      "id": "T26",
+      "type": "thing",
+      "text": "The spare set of teeth",
+      "art": 0
+    },
+    {
+      "id": "T27",
+      "type": "thing",
+      "text": "The world’s loudest zipper",
+      "art": 3
+    },
+    {
+      "id": "T28",
+      "type": "thing",
+      "text": "A slightly used coffin",
+      "art": 1
     },
     {
       "id": "A01",
@@ -255,6 +423,90 @@
       "art": 2
     },
     {
+      "id": "A15",
+      "type": "action",
+      "text": "gently adjusting",
+      "art": 3
+    },
+    {
+      "id": "A16",
+      "type": "action",
+      "text": "loudly enjoying",
+      "art": 2
+    },
+    {
+      "id": "A17",
+      "type": "action",
+      "text": "getting stuck under",
+      "art": 0
+    },
+    {
+      "id": "A18",
+      "type": "action",
+      "text": "vigorously polishing",
+      "art": 1
+    },
+    {
+      "id": "A19",
+      "type": "action",
+      "text": "thoroughly inspecting",
+      "art": 3
+    },
+    {
+      "id": "A20",
+      "type": "action",
+      "text": "bending over",
+      "art": 0
+    },
+    {
+      "id": "A21",
+      "type": "action",
+      "text": "whispering to",
+      "art": 2
+    },
+    {
+      "id": "A22",
+      "type": "action",
+      "text": "quickly hiding",
+      "art": 3
+    },
+    {
+      "id": "A23",
+      "type": "action",
+      "text": "warming up",
+      "art": 1
+    },
+    {
+      "id": "A24",
+      "type": "action",
+      "text": "squeezing into",
+      "art": 0
+    },
+    {
+      "id": "A25",
+      "type": "action",
+      "text": "ringing the bell for",
+      "art": 2
+    },
+    {
+      "id": "A26",
+      "type": "action",
+      "text": "loudly narrating",
+      "art": 3
+    },
+    {
+      "id": "A27",
+      "type": "action",
+      "text": "licking the frosting off",
+      "art": 1
+    },
+    {
+      "id": "A28",
+      "type": "action",
+      "text": "apologizing for",
+      "art": 3
+    },
+    {
       "id": "W01",
       "type": "twist",
       "text": "...with the lights on",
@@ -301,6 +553,54 @@
       "type": "twist",
       "text": "...as the will requested",
       "art": 3
+    },
+    {
+      "id": "W09",
+      "type": "twist",
+      "text": "...until the hearse arrived",
+      "art": 3
+    },
+    {
+      "id": "W10",
+      "type": "twist",
+      "text": "...in the wrong hotel room",
+      "art": 2
+    },
+    {
+      "id": "W11",
+      "type": "twist",
+      "text": "...and it still worked",
+      "art": 1
+    },
+    {
+      "id": "W12",
+      "type": "twist",
+      "text": "...for the second time today",
+      "art": 0
+    },
+    {
+      "id": "W13",
+      "type": "twist",
+      "text": "...with both hands",
+      "art": 0
+    },
+    {
+      "id": "W14",
+      "type": "twist",
+      "text": "...behind the flower arrangements",
+      "art": 2
+    },
+    {
+      "id": "W15",
+      "type": "twist",
+      "text": "...as a professional courtesy",
+      "art": 1
+    },
+    {
+      "id": "W16",
+      "type": "twist",
+      "text": "...by candlelight",
+      "art": 3
     }
   ],
   "prompts": [
@@ -318,7 +618,7 @@
     },
     {
       "id": "Q04",
-      "text": "We don't talk about what happened in the hot tub"
+      "text": "We don’t talk about what happened in the hot tub"
     },
     {
       "id": "Q05",
@@ -355,6 +655,34 @@
     {
       "id": "Q13",
       "text": "My last words will probably be about..."
+    },
+    {
+      "id": "Q14",
+      "text": "The honeymoon was cut short because of..."
+    },
+    {
+      "id": "Q15",
+      "text": "What the plumber found under the sink"
+    },
+    {
+      "id": "Q16",
+      "text": "Our anniversary is ruined every year by..."
+    },
+    {
+      "id": "Q17",
+      "text": "The hotel now has a rule against..."
+    },
+    {
+      "id": "Q18",
+      "text": "What the night nurse put in the report"
+    },
+    {
+      "id": "Q19",
+      "text": "The secret ingredient in the casserole is..."
+    },
+    {
+      "id": "Q20",
+      "text": "The last thing you want to hear at a massage"
     }
   ]
 }

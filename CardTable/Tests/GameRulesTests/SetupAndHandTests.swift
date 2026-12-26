@@ -3,7 +3,7 @@ import Testing
 @testable import GameRules
 
 @Suite struct SetupAndHandTests {
-    @Test(arguments: 4...8) func dealsTheRightHand(players: Int) throws {
+    @Test(arguments: 2...8) func dealsTheRightHand(players: Int) throws {
         let game = try Harness(players: players)
         var dealt: [Card] = []
         for id in game.ids {
@@ -15,8 +15,8 @@ import Testing
         #expect(Set(dealt).count == players * 7)
     }
 
-    @Test(arguments: [3, 9]) func rejectsOtherPlayerCounts(players: Int) {
-        #expect(throws: SetupError.playerCount(allowed: 4...8)) { try Harness(players: players) }
+    @Test(arguments: [1, 9]) func rejectsOtherPlayerCounts(players: Int) {
+        #expect(throws: SetupError.playerCount(allowed: 2...8)) { try Harness(players: players) }
     }
 
     @Test func rejectsADeckThatCannotFillEveryHand() {
