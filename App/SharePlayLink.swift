@@ -70,14 +70,16 @@ final class SharePlayLink {
         session.leave()
     }
 
-    /// The completion-handler version keeps messages in the order they were sent.
+    /// The completion-handler version keeps messages in the order they were sent. SharePlay calls the
+    /// handler on a thread of its own. Without `@Sendable`, Swift takes it to belong to the main
+    /// thread like the rest of this class, and stops the app when it doesn't.
     func send(_ message: TableMessage, to destination: SharedTable.Destination) {
         switch destination {
         case .everyone:
-            messenger.send(message, to: .all) { _ in }
+            messenger.send(message, to: .all) { @Sendable _ in }
         case .phone(let id):
             guard let participant = participants[id] else { return }
-            messenger.send(message, to: .only(participant)) { _ in }
+            messenger.send(message, to: .only(participant)) { @Sendable _ in }
         }
     }
 
